@@ -398,6 +398,7 @@ Cada fase termina con todo verde (`pnpm build && pnpm test`) y un commit por pas
 3. Despliegue de `web` + `realtime` en Coolify (como Koma); dominio por decidir.
 
 ### Más adelante (fuera de este roadmap)
+- **Benchmarks del framework** (Brad, 2026-12-12): medir cuánto aguanta, con jugadas/s, análisis de posiciones/s, PGN grandes (parse y write), árboles con miles de variantes, memoria de las cachés y renders por jugada en React. Después, reescribir la lógica donde haga falta. El candidato principal es `rules.ts`: hoy crea una instancia de chess.js por cada posición, así que la salida es un generador de jugadas propio, verificado con el mismo perft.
 - Chess960 y otras variantes: se cambia el motor de reglas interno, la API no cambia.
 - Tableros que no son 8×8 con reglas propias.
 - Anti-trampas con Stockfish en el servidor.
