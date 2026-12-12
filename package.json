@@ -19,13 +19,11 @@
     "test": "turbo run test",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "turbo run build && changeset publish",
-    "generate-exports": "node scripts/generate-chess-exports.js"
+    "release": "turbo run build && changeset publish"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.0",
     "@types/node": "^26.1.0",
-    "tsx": "^4.22.5",
     "turbo": "^2.10.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.9"
