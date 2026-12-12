@@ -323,11 +323,10 @@ type SoundPack = {
 - **Resolución:** el tablero solo resuelve `{color}{role}`. Precargar y cachear las imágenes le corresponde a la app.
 - **Accesibilidad:** el set de piezas y el tema del tablero no cambian los `aria-label` de las casillas.
 
-**Packs iniciales** (licencias verificadas en `lila/COPYING.md` y en las páginas de los autores, ver §8):
-- **rhosgfx** (CC0) como **set por defecto**: 4 variantes de color (normal y madera), con y sin contorno, en SVG y PNG, más 3 tableros incluidos.
-- **chess-art de Maurizio Monge** (MIT), la fuente con más sets: `fantasy`, `celtic`, `spatial`, `skulls`, `eyes`, `prmi` y `freak` (7 sets, todos SVG).
-- **Opcionales:** `chessnut` (Apache-2.0); `kiwen-suwi`, `Firi`, `totoy` y `papercut` (CC BY 4.0, exigen atribución, que se muestra desde el campo `attribution`).
-- **Tableros:** los 3 de rhosgfx, más temas de colores CSS propios.
+**Packs iniciales** (Brad los eligió viendo la galería el 2026-12-12):
+- **Rhos contorno** (`rhosgfx-outline`, CC0) como **set por defecto**, y **Rhos madera contorno** (`rhosgfx-wood-outline`, CC0). Los dos vienen del pack de RhosGFX en SVG.
+- **Tableros:** los 3 de rhosgfx (azul, café, verde) como `image`, más temas de colores CSS propios.
+- Los demás sets permisivos (§8) se descartaron por gusto. El contrato los admite si algún día se agregan.
 - **Sonidos:** un pack CC0 (Kenney / Freesound CC0) o grabaciones propias.
 
 ---
@@ -368,7 +367,7 @@ Cada fase termina con todo verde (`pnpm build && pnpm test`) y un commit por pas
 1. Cliente UCI con transportes worker/node y tests con un motor falso.
 2. Crear `apps/web` (Next 16), con Postgres local, Drizzle (el esquema SQLite de `packages/db` en `main` portado a Postgres, en un `packages/db` nuevo) y Better Auth + Crater ID según §2.6.
 3. Elegir handle en el primer ingreso.
-3b. Packs de temas de §2.8 en `public/themes` (rhosgfx, chess-art, tableros y sonidos), un selector en ajustes con vista previa y la preferencia guardada por usuario.
+3b. Packs de temas de §2.8 en `public/themes` (los 2 sets de Rhos, los tableros y los sonidos), un selector en ajustes con vista previa y la preferencia guardada por usuario.
 4. Páginas:
    - jugar contra el bot (catálogo de `chess-test/src/data/bots.ts`, niveles con `Skill Level`/`UCI_Elo`);
    - análisis con barra de eval y flechas de mejor jugada;
@@ -423,7 +422,7 @@ Cada fase termina con todo verde (`pnpm build && pnpm test`) y un commit por pas
 1. **Nombre y dominio** del sitio.
 2. **Nombre npm:** ¿se mantiene `@chess-fw/*`?
 3. **Transporte realtime:** recomiendo `ws` + protocolo propio versionado. La alternativa es Socket.IO, que trae reconexión y salas hechas, pero usa su propio protocolo y pesa más.
-4. ~~Assets~~ **Decidido:** rhosgfx por defecto + los 7 sets de chess-art, y temas como datos (§2.8). Falta elegir el pack de sonidos.
+4. ~~Assets~~ **Decidido:** Rhos contorno (por defecto) y Rhos madera contorno, con temas como datos (§2.8). Falta elegir el pack de sonidos.
 
 ---
 

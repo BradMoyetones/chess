@@ -1,6 +1,6 @@
 {
   "name": "@chess-fw/core",
-  "description": "Professional, event-driven, framework-agnostic chess engine core in TypeScript. Features time travel, event bus, PGN/FEN parsing, and Stockfish integration.",
+  "description": "Framework-agnostic chess core: immutable game state with a store contract, move tree with variations, PGN/FEN, clocks, premoves and play, analysis, puzzle and editor modes. Runs in browsers and Node.",
   "version": "3.0.0",
   "license": "MIT",
   "publishConfig": {
@@ -24,35 +24,41 @@
   ],
   "keywords": [
     "chess",
-    "chess-engine",
-    "chess-game",
-    "chess-board",
     "chess-framework",
+    "headless-chess",
     "pgn",
     "fen",
-    "stockfish",
-    "typescript",
-    "board-games",
-    "puzzle-validator",
-    "headless-chess",
-    "event-driven"
+    "chess-clock",
+    "premove",
+    "chess-puzzle",
+    "board-editor",
+    "framework-agnostic",
+    "use-sync-external-store",
+    "typescript"
   ],
   "sideEffects": false,
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=20"
   },
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --dts",
+    "build": "tsdown",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
     "chess.js": "^1.4.0"
   },
   "devDependencies": {
-    "tsup": "^8.5.1"
+    "tsdown": "0.23.10"
   }
 }
