@@ -1,7 +1,7 @@
 {
   "name": "@chess-fw/react",
   "description": "React bindings for @chess-fw: a store hook on useSyncExternalStore, a board component and a clock that never re-renders.",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
