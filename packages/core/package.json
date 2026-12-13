@@ -1,7 +1,7 @@
 {
   "name": "@chess-fw/core",
   "description": "Framework-agnostic chess core: immutable game state with a store contract, move tree with variations, PGN/FEN, clocks, premoves and play, analysis, puzzle and editor modes. Runs in browsers and Node.",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
