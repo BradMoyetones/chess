@@ -1,11 +1,23 @@
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { getUser } from "@/features/auth/session";
 import { getProfile } from "@/features/profile/profiles";
-import { DEFAULT_PREFERENCES, parsePreferences, type Preferences } from "./preferences";
+import { parsePreferences, type Preferences } from "./preferences";
 
-/** Los ajustes de quien visita: los suyos si tiene perfil, si no los de por defecto */
+/** Cookie de los ajustes de quien no tiene perfil (como lichess): el servidor los pinta sin parpadeo */
+export const GUEST_COOKIE = "chess-prefs";
+
+export const readGuestCookie = async (): Promise<unknown> => {
+  try {
+    return JSON.parse((await cookies()).get(GUEST_COOKIE)?.value ?? "null");
+  } catch {
+    return null; // una cookie rota vale lo mismo que ninguna
+  }
+};
+
+/** Los ajustes de quien visita: los de su perfil, o los de su cookie de invitado */
 export const getPreferences = cache(async (): Promise<Preferences> => {
   const user = await getUser();
   const profile = user && (await getProfile(user.id));
-  return profile ? parsePreferences(profile.preferences) : DEFAULT_PREFERENCES;
+  return parsePreferences(profile ? profile.preferences : await readGuestCookie());
 });

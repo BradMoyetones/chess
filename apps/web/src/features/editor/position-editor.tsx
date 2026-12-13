@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ChessBoard } from "@/features/board/chess-board";
-import type { Preferences } from "@/features/preferences/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 import { Choice, Note, Switch } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -34,7 +34,8 @@ type Tool = Piece | "erase" | null;
 
 const slot = "grid aspect-square place-items-center rounded-xl ring-1 ring-(--border) transition hover:bg-foreground/5 aria-pressed:bg-primary/10 aria-pressed:ring-2 aria-pressed:ring-primary";
 
-export function PositionEditor({ prefs }: { prefs: Preferences }) {
+export function PositionEditor() {
+  const { prefs } = usePreferences();
   const editor = useGame(() => createEditor());
   const snap = useStore(editor);
   const [tool, setTool] = useState<Tool>(null);
@@ -67,7 +68,7 @@ export function PositionEditor({ prefs }: { prefs: Preferences }) {
   return (
     <GameLayout
       outside={prefs.coordinates === "outside"}
-      board={<ChessBoard prefs={prefs} pieces={snap.pieces} dests={dests} showDests={false} onMove={move} onSquareClick={place} orientation={orientation} />}
+      board={<ChessBoard pieces={snap.pieces} dests={dests} showDests={false} onMove={move} onSquareClick={place} orientation={orientation} />}
       panel={
         <Panel
           icon={PencilRuler}

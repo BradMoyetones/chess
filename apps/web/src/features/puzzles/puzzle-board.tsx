@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Lightbulb, Puzzle as PuzzleIcon } from "lucide-react";
 import { ChessBoard } from "@/features/board/chess-board";
-import type { Preferences } from "@/features/preferences/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 import { Note } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -16,7 +16,8 @@ import { recordAttempt } from "./actions";
 
 export type PuzzleData = { id: string; fen: string; moves: string; rating: number };
 
-export function PuzzleBoard({ data, prefs, rating: initialRating, signedIn }: { data: PuzzleData; prefs: Preferences; rating: number; signedIn: boolean }) {
+export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: PuzzleData; rating: number; signedIn: boolean }) {
+  const { prefs } = usePreferences();
   const router = useRouter();
   const puzzle = useGame(() => createPuzzle({ fen: data.fen, moves: data.moves.split(" ") }));
   const color = useStore(puzzle, (s) => s.color);
@@ -57,7 +58,7 @@ export function PuzzleBoard({ data, prefs, rating: initialRating, signedIn }: { 
   return (
     <GameLayout
       outside={prefs.coordinates === "outside"}
-      board={<ChessBoard prefs={prefs} store={puzzle} orientation={color} shapes={hint} />}
+      board={<ChessBoard store={puzzle} orientation={prefs.whiteOnBottom ? "white" : color} shapes={hint} />}
       panel={
         <Panel
           icon={PuzzleIcon}

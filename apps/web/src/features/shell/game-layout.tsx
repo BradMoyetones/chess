@@ -1,6 +1,7 @@
 // El reparto de una vista de juego (medidas de chess.com): columna del tablero con barras de jugador arriba y abajo y,
 // a la derecha, el panel del mismo alto. Los tamaños salen de las variables .game de globals.css.
 import type { ReactNode } from "react";
+import { BoardSettings } from "@/features/preferences/board-settings";
 
 export function GameLayout({ board, top, bottom, aside, panel, outside }: {
   board: ReactNode;
@@ -15,8 +16,10 @@ export function GameLayout({ board, top, bottom, aside, panel, outside }: {
 }) {
   const bars = !!(top || bottom);
   return (
-    <main data-bars={bars} data-eval={!!aside} className="game flex flex-1 flex-col items-center gap-4 p-4 lg:h-dvh lg:flex-row lg:items-start lg:justify-center lg:overflow-hidden">
-      <section aria-label="Tablero" className="flex w-[calc(var(--board)+var(--aside))] shrink-0 flex-col gap-2.5">
+    <main data-bars={bars} data-eval={!!aside} className="game flex flex-1 flex-col items-center gap-4 p-4 lg:h-dvh lg:flex-row lg:items-start lg:justify-center lg:gap-8 lg:overflow-hidden">
+      <section aria-label="Tablero" className="relative flex w-[calc(var(--board)+var(--aside))] shrink-0 flex-col gap-2.5">
+        {/* El engranaje fuera de la esquina de arriba a la derecha, en el hueco hacia el panel (como chess.com) */}
+        <BoardSettings className="absolute top-0 -end-7 max-lg:end-0 max-lg:-top-0.5 max-lg:z-10" />
         {top && <div className="ms-(--aside) h-10">{top}</div>}
         <div className="flex gap-2">
           {aside && <div className="w-[30px] shrink-0">{aside}</div>}

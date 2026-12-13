@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/features/auth/session";
 import { getPreferences } from "@/features/preferences/get";
+import { PreferencesProvider } from "@/features/preferences/provider";
 import { getProfile } from "@/features/profile/profiles";
 import { PreferencesSection } from "@/features/settings/preferences-section";
 import { AppShell } from "@/features/shell/app-shell";
@@ -25,5 +26,9 @@ export default function SettingsPage() {
 async function Settings() {
   const user = await requireUser("/settings");
   if (!(await getProfile(user.id))) redirect("/signup");
-  return <PreferencesSection initial={await getPreferences()} />;
+  return (
+    <PreferencesProvider initial={await getPreferences()}>
+      <PreferencesSection />
+    </PreferencesProvider>
+  );
 }

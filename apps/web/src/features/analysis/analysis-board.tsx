@@ -11,17 +11,15 @@ import { ChessBoard } from "@/features/board/chess-board";
 import { MoveTree } from "@/features/board/move-tree";
 import { NavControls } from "@/features/board/nav-controls";
 import { InitialAvatar, PlayerBar } from "@/features/board/player-bar";
-import { sanEs } from "@/features/board/san";
+import { formatSan } from "@/features/board/san";
 import { useEngine } from "@/features/engine/use-engine";
-import type { Preferences } from "@/features/preferences/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 import { Choice, Note } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { EvalBar } from "./eval-bar";
 import { evalText } from "./eval";
 
-const DEPTH = 20;
-const LINES = 3;
 const FORMATS = { pgn: "PGN", fen: "FEN" } as const;
 const section = "border-b border-(--border) p-4";
 
@@ -34,7 +32,10 @@ function start(pgn?: string, fen?: string): { analysis: ReturnType<typeof create
   }
 }
 
-export function AnalysisBoard({ prefs, pgn, fen }: { prefs: Preferences; pgn?: string; fen?: string }) {
+export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
+  const { prefs } = usePreferences();
+  const multiPv = Number(prefs.engineLines);
+  const engineTime = prefs.engineTime;
   const failed = useRef(false);
   // useGame vuelve a llamar a esto tras el desmontaje de StrictMode: siempre uno nuevo
   const analysis = useGame(() => {
@@ -63,8 +64,9 @@ export function AnalysisBoard({ prefs, pgn, fen }: { prefs: Preferences; pgn?: s
     engine
       .search({
         fen: viewed.fen,
-        depth: DEPTH,
-        multiPv: LINES,
+        // «Sin límite»: hasta cambiar de posición (profundidad 99, más de lo que se llega a esperar)
+        ...(engineTime === "none" ? { depth: 99 } : { movetime: Number(engineTime) * 1000 }),
+        multiPv,
         onInfo: (info) => {
           latest = info;
           if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (!cancelled) setLines(latest); });
@@ -77,7 +79,7 @@ export function AnalysisBoard({ prefs, pgn, fen }: { prefs: Preferences; pgn?: s
       cancelAnimationFrame(frame);
       engine.stop();
     };
-  }, [engine, viewed.fen, viewed.end]);
+  }, [engine, viewed.fen, viewed.end, engineTime, multiPv]);
 
   const navigate = useCallback((to: Parameters<typeof analysis.navigate>[0]) => analysis.navigate(to), [analysis]);
   const shapes: Shape[] = lines.flatMap((l, i) => (l.pv[0] ? [{ orig: l.pv[0].slice(0, 2), dest: l.pv[0].slice(2, 4), brush: i === 0 ? "G" : "B" }] : []));
@@ -107,7 +109,7 @@ export function AnalysisBoard({ prefs, pgn, fen }: { prefs: Preferences; pgn?: s
       outside={prefs.coordinates === "outside"}
       aside={<EvalBar value={best?.eval ?? null} flipped={orientation === "black"} />}
       top={bar(other)}
-      board={<ChessBoard prefs={prefs} store={analysis} orientation={orientation} shapes={shapes} />}
+      board={<ChessBoard store={analysis} orientation={orientation} shapes={shapes} />}
       bottom={bar(orientation)}
       panel={
         <Panel
@@ -131,7 +133,7 @@ export function AnalysisBoard({ prefs, pgn, fen }: { prefs: Preferences; pgn?: s
               {lines.map((l) => (
                 <li key={l.multiPv} className="flex gap-2">
                   <span className="w-12 shrink-0 font-mono font-semibold">{evalText(l.eval)}</span>
-                  <span className="truncate text-muted-foreground">{sanLine(viewed.fen, l.pv.slice(0, 8)).map(sanEs).join(" ")}</span>
+                  <span className="truncate text-muted-foreground">{sanLine(viewed.fen, l.pv.slice(0, 8)).map((s) => formatSan(s, prefs.notation)).join(" ")}</span>
                 </li>
               ))}
             </ol>

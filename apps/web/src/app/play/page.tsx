@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { getUser } from "@/features/auth/session";
 import { PlayView } from "@/features/bots/play-view";
 import { getPreferences } from "@/features/preferences/get";
+import { PreferencesProvider } from "@/features/preferences/provider";
 import { getProfile } from "@/features/profile/profiles";
 import { AppShell } from "@/features/shell/app-shell";
 
@@ -21,5 +22,9 @@ export default function PlayPage() {
 async function Play() {
   const user = await getUser();
   const profile = user && (await getProfile(user.id));
-  return <PlayView prefs={await getPreferences()} me={profile?.handle ?? "Tú"} />;
+  return (
+    <PreferencesProvider initial={await getPreferences()}>
+      <PlayView me={profile?.handle ?? "Tú"} />
+    </PreferencesProvider>
+  );
 }

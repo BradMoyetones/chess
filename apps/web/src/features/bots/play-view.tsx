@@ -12,7 +12,7 @@ import { NavControls } from "@/features/board/nav-controls";
 import { InitialAvatar, PlayerBar } from "@/features/board/player-bar";
 import { endText } from "@/features/board/status";
 import { useEngine } from "@/features/engine/use-engine";
-import type { Preferences } from "@/features/preferences/preferences";
+import { usePreferences } from "@/features/preferences/provider";
 import { Choice } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -23,22 +23,26 @@ const SIDES = { white: "Blancas", random: "Al azar", black: "Negras" } as const;
 type Side = keyof typeof SIDES;
 const START = positionOf(START_FEN);
 
-export function PlayView({ prefs, me }: { prefs: Preferences; me: string }) {
+export function PlayView({ me }: { me: string }) {
+  const { prefs } = usePreferences();
   const [botId, setBotId] = useState(BOTS[0]!.id);
   const [side, setSide] = useState<Side>("white");
   const [round, setRound] = useState<{ n: number; color: Color } | null>(null);
   const bot = botOf(botId)!;
   const start = (s: Side = side) => setRound((r) => ({ n: (r?.n ?? 0) + 1, color: s === "random" ? (Math.random() < 0.5 ? "white" : "black") : s }));
 
-  if (round) return <Round key={round.n} bot={bot} color={round.color} prefs={prefs} me={me} onRematch={() => start(round.color)} onSetup={() => setRound(null)} />;
+  if (round) return <Round key={round.n} bot={bot} color={round.color} me={me} onRematch={() => start(round.color)} onSetup={() => setRound(null)} />;
 
-  const orientation: Color = side === "black" ? "black" : "white";
+  const mine: Color = side === "black" ? "black" : "white";
+  const orientation: Color = prefs.whiteOnBottom ? "white" : mine;
+  const botBar = <PlayerBar name={bot.name} rating={bot.rating} avatar={<BotAvatar name={bot.name} />} color={mine === "white" ? "black" : "white"} pieceSet={prefs.pieceSet} />;
+  const meBar = <PlayerBar name={me} avatar={<InitialAvatar name={me} />} color={mine} pieceSet={prefs.pieceSet} />;
   return (
     <GameLayout
       outside={prefs.coordinates === "outside"}
-      top={<PlayerBar name={bot.name} rating={bot.rating} avatar={<BotAvatar name={bot.name} />} color={orientation === "white" ? "black" : "white"} pieceSet={prefs.pieceSet} />}
-      board={<ChessBoard prefs={prefs} pieces={START.pieces} orientation={orientation} />}
-      bottom={<PlayerBar name={me} avatar={<InitialAvatar name={me} />} color={orientation} pieceSet={prefs.pieceSet} />}
+      top={orientation === mine ? botBar : meBar}
+      board={<ChessBoard pieces={START.pieces} orientation={orientation} />}
+      bottom={orientation === mine ? meBar : botBar}
       panel={
         <Panel icon={BotIcon} title="Jugar contra bots" footer={<button type="button" className={btn.big} onClick={() => start()}>Jugar</button>}>
           <div className="flex gap-4 border-b border-(--border) p-4">
@@ -72,10 +76,12 @@ export function PlayView({ prefs, me }: { prefs: Preferences; me: string }) {
   );
 }
 
-function Round({ bot, color, prefs, me, onRematch, onSetup }: { bot: Bot; color: Color; prefs: Preferences; me: string; onRematch: () => void; onSetup: () => void }) {
+function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color; me: string; onRematch: () => void; onSetup: () => void }) {
   const router = useRouter();
   const engine = useEngine();
-  const game = useGame(() => createGame({ premove: color }));
+  const { prefs } = usePreferences();
+  const game = useGame(() => createGame(prefs.premoves ? { premove: color } : {}));
+  const [resigning, setResigning] = useState(false);
   const live = useStore(game, (s) => s.live);
   const viewed = useStore(game, (s) => s.viewed);
   const status = useStore(game, (s) => s.status);
@@ -112,13 +118,16 @@ function Round({ bot, color, prefs, me, onRematch, onSetup }: { bot: Bot; color:
   const playing = status.kind === "playing";
   const ended = endText(status, color);
   const theirs: Color = color === "white" ? "black" : "white";
+  const orientation: Color = prefs.whiteOnBottom ? "white" : color;
+  const botBar = <PlayerBar name={bot.name} rating={bot.rating} avatar={<BotAvatar name={bot.name} />} color={theirs} material={viewed.material} pieceSet={prefs.pieceSet} detail={playing && live.turn === theirs ? "Pensando…" : undefined} />;
+  const meBar = <PlayerBar name={me} avatar={<InitialAvatar name={me} />} color={color} material={viewed.material} pieceSet={prefs.pieceSet} active={playing && live.turn === color} />;
 
   return (
     <GameLayout
       outside={prefs.coordinates === "outside"}
-      top={<PlayerBar name={bot.name} rating={bot.rating} avatar={<BotAvatar name={bot.name} />} color={theirs} material={viewed.material} pieceSet={prefs.pieceSet} detail={playing && live.turn === theirs ? "Pensando…" : undefined} />}
-      board={<ChessBoard prefs={prefs} store={game} color={color} orientation={color} />}
-      bottom={<PlayerBar name={me} avatar={<InitialAvatar name={me} />} color={color} material={viewed.material} pieceSet={prefs.pieceSet} active={playing && live.turn === color} />}
+      top={orientation === color ? botBar : meBar}
+      board={<ChessBoard store={game} color={color} orientation={orientation} />}
+      bottom={orientation === color ? meBar : botBar}
       panel={
         <Panel
           icon={Swords}
@@ -126,12 +135,20 @@ function Round({ bot, color, prefs, me, onRematch, onSetup }: { bot: Bot; color:
           footer={
             <>
               <NavControls onNavigate={(to) => game.navigate(to)} />
-              {playing ? (
+              {playing && resigning ? (
+                <div role="group" aria-label="¿Rendirte?" className="flex items-center gap-2">
+                  <p className="flex-1 text-sm font-medium">¿Rendirte?</p>
+                  <button type="button" className={btn.ghost} onClick={() => setResigning(false)}>Cancelar</button>
+                  <button type="button" className={btn.primary} onClick={() => game.resign(color)}>
+                    <Flag className="size-4" aria-hidden /> Sí, rendirme
+                  </button>
+                </div>
+              ) : playing ? (
                 <div className="flex gap-2">
                   <button type="button" className={`${btn.ghost} flex-1`} disabled={live.turn !== color || live.ply < 2} onClick={() => game.takeback(2)}>
                     <Undo2 className="size-4" aria-hidden /> Deshacer
                   </button>
-                  <button type="button" className={`${btn.ghost} flex-1`} onClick={() => game.resign(color)}>
+                  <button type="button" className={`${btn.ghost} flex-1`} onClick={() => (prefs.confirmResign ? setResigning(true) : game.resign(color))}>
                     <Flag className="size-4" aria-hidden /> Rendirse
                   </button>
                 </div>

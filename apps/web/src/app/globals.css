@@ -231,7 +231,7 @@
 .game[data-bars="false"] { --chrome: 32px; }
 .game[data-eval="true"] { --aside: 38px; }
 @media (min-width: 1024px) {
-  .game { --rail: 64px; --panel: 360px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - 48px - var(--aside))); }
+  .game { --rail: 64px; --panel: 360px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - 64px - var(--aside))); }
 }
 @media (min-width: 1280px) { .game { --rail: 170px; --panel: 420px; } }
 @media (min-width: 1536px) { .game { --panel: 500px; } }

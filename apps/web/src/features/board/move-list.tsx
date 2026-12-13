@@ -3,9 +3,11 @@
 // resaltada y la lista la sigue al navegar.
 import { lineTo, type TreeNode } from "@chess-fw/core";
 import { useEffect, useRef } from "react";
-import { sanEs } from "./san";
+import { usePreferences } from "@/features/preferences/provider";
+import { formatSan } from "./san";
 
 export function MoveList({ root, livePath, path, onSelect }: { root: TreeNode; livePath: string; path: string; onSelect: (path: string) => void }) {
+  const { notation } = usePreferences().prefs;
   const current = useRef<HTMLButtonElement>(null);
   const line = lineTo(root, livePath).slice(1); // sin la raíz
   useEffect(() => {
@@ -31,7 +33,7 @@ export function MoveList({ root, livePath, path, onSelect }: { root: TreeNode; l
             node ? (
               <button key={c} type="button" ref={pathOf(node) === path ? current : undefined} aria-current={pathOf(node) === path || undefined} onClick={() => onSelect(pathOf(node))}
                 className="my-0.5 w-fit rounded-md px-2 py-1 text-start font-semibold transition-colors hover:bg-foreground/5 aria-[current=true]:bg-foreground/10">
-                {sanEs(node.san ?? "")}
+                {formatSan(node.san ?? "", notation)}
               </button>
             ) : (
               <span key={c} className="px-2 text-muted-foreground">…</span>

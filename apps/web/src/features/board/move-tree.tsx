@@ -2,19 +2,21 @@
 
 import type { TreeNode } from "@chess-fw/core";
 import type { ReactNode } from "react";
-import { sanEs } from "./san";
+import { usePreferences } from "@/features/preferences/provider";
+import { formatSan } from "./san";
 
 /**
  * Las jugadas en línea, con las variantes entre paréntesis después de la jugada a la que reemplazan: 2. Cf3 (2. Ac4 Cf6) Cc6.
  * `path` marca la posición que se ve; `onSelect` lleva a otra.
  */
 export function MoveTree({ root, path, onSelect }: { root: TreeNode; path: string; onSelect: (path: string) => void }) {
+  const { notation } = usePreferences().prefs;
   const move = (node: TreeNode, at: string, numbered: boolean) => (
     <span key={at}>
       {node.ply % 2 === 1 ? <span className="me-1 text-muted-foreground">{(node.ply + 1) / 2}.</span> : numbered && <span className="me-1 text-muted-foreground">{node.ply / 2}…</span>}
       <button type="button" onClick={() => onSelect(at)} aria-current={at === path || undefined}
         className="me-1.5 rounded-md px-1 py-0.5 font-medium transition-colors hover:bg-foreground/5 aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground">
-        {sanEs(node.san ?? "")}
+        {formatSan(node.san ?? "", notation)}
       </button>
     </span>
   );
