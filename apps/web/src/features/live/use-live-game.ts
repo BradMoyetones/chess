@@ -5,7 +5,7 @@
 // conexión, se reconecta pidiendo solo los eventos que faltan.
 import { createGame, lineTo, type Color, type Game } from "@chess-fw/core";
 import { parseServer, type ClientMessage, type GameState } from "@chess/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type LiveInfo = Omit<GameState, "moves" | "clock" | "running"> & {
   readonly you: Color | null;
@@ -17,7 +17,10 @@ export type LiveInfo = Omit<GameState, "moves" | "clock" | "running"> & {
 };
 export type LiveEvent = { readonly kind: "offer"; readonly what: "draw" | "rematch" } | { readonly kind: "end" };
 
-export function useLiveGame(id: string, onEvent?: (e: LiveEvent) => void) {
+/** `premoves`: el ajuste «Permitir premoves» (se aplica al montar el espejo, como en las partidas contra el bot) */
+export function useLiveGame(id: string, onEvent?: (e: LiveEvent) => void, premoves = false) {
+  const premovesRef = useRef(premoves);
+  premovesRef.current = premoves;
   const [live, setLive] = useState<{ game: Game; info: LiveInfo } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [send, setSend] = useState<(m: ClientMessage) => void>(() => () => {});
@@ -59,7 +62,7 @@ export function useLiveGame(id: string, onEvent?: (e: LiveEvent) => void) {
 
     const rebuild = (state: GameState, you: Color | null) => {
       game?.dispose();
-      const g = createGame({ clock: { initial: state.timeControl.base * 1000, increment: state.timeControl.increment * 1000 }, ...(you ? { premove: you } : {}) });
+      const g = createGame({ clock: { initial: state.timeControl.base * 1000, increment: state.timeControl.increment * 1000 }, ...(you && premovesRef.current ? { premove: you } : {}) });
       apply(() => {
         for (const uci of state.moves) g.move(uci);
       });

@@ -37,7 +37,7 @@ export function LiveGame({ id }: { id: string }) {
     if (e.kind === "offer") playSound(s, "notify");
     // El fin por mate o ahogado ya lo suena el tablero con la jugada
     if (e.kind === "end" && !gameRef.current?.getSnapshot().live.end) playSound(s, "game-end");
-  });
+  }, prefs.premoves);
   gameRef.current = game;
 
   useEffect(() => {
