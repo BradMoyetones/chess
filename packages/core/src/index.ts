@@ -6,7 +6,7 @@ export { createAnalysis, type Analysis, type AnalysisEvents, type AnalysisSnapsh
 export { createPuzzle, type Puzzle, type PuzzleEvents, type PuzzleOptions, type PuzzleSnapshot } from './puzzle'
 export { createEditor, type Castling, type Editor, type EditorSnapshot } from './editor'
 
-export { createClock, pause, press, remaining, type ClockConfig, type ClockState } from './clock'
+export { createClock, formatClock, pause, press, remaining, type ClockConfig, type ClockState } from './clock'
 export { parsePgn, writePgn, PgnError, type Headers, type PgnGame } from './pgn'
 export { positionOf, viewOf, type Material, type PositionView } from './position'
 export { START_FEN, validateFen } from './rules'

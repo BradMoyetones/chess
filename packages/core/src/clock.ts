@@ -46,3 +46,15 @@ export function pause(clock: ClockState, now: number): ClockState {
   if (!clock.running) return clock
   return { ...clock, [clock.running]: remaining(clock, clock.running, now), running: null, since: now }
 }
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** Clock text: `1:05:09`, `4:59`, and tenths under ten seconds (`0:09.4`). Rounds up so 0 shows only at the flag. */
+export function formatClock(ms: number): string {
+  const tenths = Math.ceil(Math.max(0, ms) / 100)
+  const s = Math.floor(tenths / 10)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor(s / 60) % 60
+  const base = h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`
+  return ms < 10_000 ? `${base}.${tenths % 10}` : base
+}

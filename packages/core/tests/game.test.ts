@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createGame } from '../src'
+import { createGame, formatClock } from '../src'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -203,5 +203,16 @@ describe('pgn', () => {
     const back = createGame({ pgn })
     expect(back.getSnapshot().live.san).toBe('Qh5')
     expect(back.getSnapshot().status).toMatchObject({ kind: 'ended', result: '1-0' })
+  })
+})
+
+describe('formatClock', () => {
+  it('shows hours, minutes and tenths under ten seconds', () => {
+    expect(formatClock(3_909_000)).toBe('1:05:09')
+    expect(formatClock(299_000)).toBe('4:59')
+    expect(formatClock(9_401)).toBe('0:09.5')
+    expect(formatClock(10_000)).toBe('0:10')
+    expect(formatClock(0)).toBe('0:00.0')
+    expect(formatClock(-5)).toBe('0:00.0')
   })
 })
