@@ -17,8 +17,9 @@ export function GameLayout({ board, top, bottom, aside, panel, outside }: {
   const bars = !!(top || bottom);
   return (
     <main data-bars={bars} data-eval={!!aside} className="game flex flex-1 flex-col items-center gap-4 p-4 lg:h-dvh lg:flex-row lg:items-start lg:justify-center lg:gap-8 lg:overflow-hidden">
-      <section aria-label="Tablero" className="relative flex w-[calc(var(--board)+var(--aside))] shrink-0 flex-col gap-2.5">
-        {/* El engranaje fuera de la esquina de arriba a la derecha, en el hueco hacia el panel (como chess.com) */}
+      <section aria-label="Tablero" className={`relative flex w-[calc(var(--board)+var(--aside))] shrink-0 flex-col gap-2.5 ${bars ? "" : "max-lg:pt-7"}`}>
+        {/* El engranaje fuera de la esquina de arriba a la derecha, en el hueco hacia el panel (como chess.com); en móvil,
+            junto a la barra del rival o, sin barras, en su propia línea sobre el tablero */}
         <BoardSettings className="absolute top-0 -end-7 max-lg:end-0 max-lg:-top-0.5 max-lg:z-10" />
         {top && <div className="ms-(--aside) h-10">{top}</div>}
         <div className="flex gap-2">
