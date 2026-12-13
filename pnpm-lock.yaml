@@ -251,6 +251,18 @@ importers:
         specifier: 0.23.10
         version: 0.23.10(typescript@6.0.3)
 
+  packages/engine:
+    devDependencies:
+      '@chess-fw/core':
+        specifier: workspace:*
+        version: link:../core
+      '@types/node':
+        specifier: ^26.1.0
+        version: 26.1.1
+      tsdown:
+        specifier: 0.23.10
+        version: 0.23.10(typescript@6.0.3)
+
   packages/react:
     devDependencies:
       '@chess-fw/board':
