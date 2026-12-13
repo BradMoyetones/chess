@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyse, applyMove, premoveDests } from '../src/rules'
+import { analyse, applyMove, premoveDests, sanLine, START_FEN } from '../src/rules'
 
 // Counts leaf positions through the public rules API, so a future rules engine is checked the same way.
 function perft(fen: string, depth: number): number {
@@ -54,5 +54,12 @@ describe('premoveDests', () => {
     const dests = premoveDests(pieces, 'black')
     expect(dests.get('e8')).toEqual(expect.arrayContaining(['g8', 'c8']))
     expect(dests.get('a8')).toContain('a1')
+  })
+})
+
+describe('sanLine', () => {
+  it('turns a UCI line into SAN and stops at an illegal move', () => {
+    expect(sanLine(START_FEN, ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'])).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'])
+    expect(sanLine(START_FEN, ['e2e4', 'e2e4', 'g1f3'])).toEqual(['e4'])
   })
 })

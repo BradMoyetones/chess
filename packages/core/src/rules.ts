@@ -147,3 +147,15 @@ export function premoveDests(pieces: ReadonlyMap<Square, Piece>, color: Color): 
   }
   return out
 }
+
+/** SAN of a line of UCI moves from `fen`, such as an engine's pv. Stops at the first move that isn't legal. */
+export function sanLine(fen: string, moves: readonly string[]): string[] {
+  const out: string[] = []
+  for (const uci of moves) {
+    const played = applyMove(fen, uci)
+    if (typeof played === 'string') break
+    out.push(played.san)
+    fen = played.fen
+  }
+  return out
+}
