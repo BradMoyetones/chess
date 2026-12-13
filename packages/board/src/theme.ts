@@ -18,8 +18,10 @@ export interface Overlays {
   readonly coordOutside?: string
   /** Arrow and square-highlight colors by brush letter, as in PGN `[%cal]`/`[%csl]` (G, R, B, Y). */
   readonly brushes?: Readonly<Record<string, string>>
-  /** Opacity of arrows and highlighted squares. */
+  /** Opacity of highlighted squares (chess.com: 0.8). */
   readonly shapeOpacity?: number
+  /** Opacity of arrows (chess.com: 0.64, its 0.8 colour drawn at 0.8). */
+  readonly arrowOpacity?: number
   readonly arrow?: Partial<ArrowStyle>
 }
 
@@ -70,7 +72,7 @@ const DEFAULT_OVERLAYS = {
   coordLight: 'rgb(0 0 0 / 0.55)',
   coordDark: 'rgb(255 255 255 / 0.8)',
   coordOutside: 'currentColor',
-} satisfies Omit<Overlays, 'brushes' | 'arrow' | 'shapeOpacity'>
+} satisfies Omit<Overlays, 'brushes' | 'arrow' | 'shapeOpacity' | 'arrowOpacity'>
 
 const DEFAULT_BRUSHES: Record<string, string> = { Y: 'rgb(255 170 0)', G: 'rgb(150 190 70)', R: 'rgb(235 97 80)', B: 'rgb(82 176 220)' }
 
@@ -86,6 +88,7 @@ export function pieceUrl(set: PieceSet, piece: Piece): string {
 export const brushes = (theme: BoardTheme): Record<string, string> => ({ ...DEFAULT_BRUSHES, ...theme.overlays?.brushes })
 export const arrowStyle = (theme: BoardTheme): ArrowStyle => ({ ...DEFAULT_ARROW, ...theme.overlays?.arrow })
 export const shapeOpacity = (theme: BoardTheme): number => theme.overlays?.shapeOpacity ?? 0.8
+export const arrowOpacity = (theme: BoardTheme): number => theme.overlays?.arrowOpacity ?? 0.64
 
 const css = (url: string) => `url("${url.replace(/["\\]/g, '\\$&')}")`
 

@@ -1,6 +1,6 @@
 import type { Color, Geometry, MoveInput, Piece, Shape, Square } from '@chess-fw/core'
 import { arrowShape, coordsOf, isLight, reconcile, screenOf, squareAtScreen, STANDARD, type Placed } from './geometry'
-import { applyTheme, arrowStyle, brushes, DEFAULT_THEME, pieceUrl, shapeOpacity, type BoardTheme, type PieceSet } from './theme'
+import { applyTheme, arrowOpacity, arrowStyle, brushes, DEFAULT_THEME, pieceUrl, shapeOpacity, type BoardTheme, type PieceSet } from './theme'
 
 type Dests = ReadonlyMap<Square, readonly Square[]>
 
@@ -22,8 +22,13 @@ export interface BoardOptions {
   /** Files and ranks on two edges: inside the corner squares (true or 'inside'), around the board ('outside', the
    *  host leaves room for them) or none (false). */
   readonly coordinates?: boolean | 'inside' | 'outside'
-  /** Move animation in ms. 0 turns it off; it is always off under prefers-reduced-motion. */
+  /** Animation of click moves and of moves the app makes, in ms. 0 turns it off; it is always off under
+   *  prefers-reduced-motion. Dropped pieces never animate. */
   readonly animation?: number
+  /** How the user moves pieces: drag or click (default), only drag, or only click a piece and then its square. */
+  readonly moveMethod?: 'both' | 'drag' | 'click'
+  /** Dots and rings on the squares the selected piece can reach. */
+  readonly showDests?: boolean
   /** Promotion choices, in order. */
   readonly promotionRoles?: readonly string[]
   /** Screen-reader text for a square, such as "e4, white knight". */
@@ -66,6 +71,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     shapes: [],
     coordinates: true,
     animation: 200,
+    moveMethod: 'both',
+    showDests: true,
     promotionRoles: ['q', 'n', 'r', 'b'],
     describe: defaultDescribe,
     ...initial,
@@ -111,7 +118,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   let selected: Square | null = null
   let drag: { from: Square; node: HTMLElement; x: number; y: number; moved: boolean; wasSelected: boolean } | null = null
   let userShapes: Shape[] = []
-  let drawing: { orig: Square; dest: Square | null; brush: string | null } | null = null
+  let drawing: { orig: Square; brush: string | null } | null = null
   let hover: Square | null = null
   let cursor: Square | null = null
   let keyboard = false
@@ -212,7 +219,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     if (o.check) mark(o.check, 'background:radial-gradient(ellipse at center,var(--cfw-check) 0%,transparent 70%)')
     // Selecting a square of the last move does not stack a second yellow on it
     if (selected && !last.includes(selected)) mark(selected, 'background:var(--cfw-selected)')
-    for (const sq of destsFrom(selected))
+    if (o.showDests) for (const sq of destsFrom(selected))
       mark(sq, o.pieces.has(sq)
         ? 'background:radial-gradient(circle closest-side,transparent 0 84%,var(--cfw-dest) 85% 100%,transparent 101%)'
         : 'background:radial-gradient(circle closest-side,var(--cfw-dest) 0 32%,transparent 33%)')
@@ -226,8 +233,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     const colors = brushes(theme)
     const style = arrowStyle(theme)
     const opacity = shapeOpacity(theme)
-    const preview = drawing?.dest && drawing.dest !== drawing.orig ? [{ orig: drawing.orig, dest: drawing.dest, brush: drawing.brush ?? ARROW }] : []
-    const all = [...o.shapes, ...userShapes, ...preview]
+    // Like chess.com, the arrow being drawn appears only on release
+    const all = [...o.shapes, ...userShapes]
     const squares = all.filter(s => !s.dest || s.dest === s.orig)
     const arrows = all.filter(s => s.dest && s.dest !== s.orig)
     const color = (s: Shape) => colors[s.brush] ?? colors[ARROW]!
@@ -238,7 +245,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
       return `<rect x="${x}" y="${y}" width="1" height="1" fill="${color(s)}" opacity="${opacity}"/>`
     }).join('')
     svg.setAttribute('viewBox', viewBox)
-    svg.innerHTML = arrows.map(s => `<path d="${arrowShape(screenOf(s.orig, o.orientation, g()), screenOf(s.dest!, o.orientation, g()), style)}" fill="${color(s)}" opacity="${opacity}"/>`).join('')
+    const arrowAlpha = arrowOpacity(theme)
+    svg.innerHTML = arrows.map(s => `<path d="${arrowShape(screenOf(s.orig, o.orientation, g()), screenOf(s.dest!, o.orientation, g()), style)}" fill="${color(s)}" opacity="${arrowAlpha}"/>`).join('')
   }
 
   function drawPromotion(): void {
@@ -268,9 +276,10 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   }
 
   // Puts a dragged piece back on the square the position says it is on (its new one if the move was accepted).
+  // A dropped or cancelled piece lands at once, like chess.com: only click moves and the app's moves slide
   function settle(node: HTMLElement | undefined): void {
     const p = node && placed.find(q => nodes.get(q.id) === node)
-    if (node && p) place(node, p.square, true)
+    if (node && p) place(node, p.square, false)
   }
 
   function attempt(from: Square, to: Square, dragged?: HTMLElement): void {
@@ -298,7 +307,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   // A click (pointer or keyboard) on a square.
   function press(sq: Square | null): void {
     if (sq) o.onSquareClick?.(sq)
-    if (selected && sq && destsFrom(selected).includes(sq)) return attempt(selected, sq)
+    if (selected && sq && o.moveMethod !== 'drag' && destsFrom(selected).includes(sq)) return attempt(selected, sq)
     if (sq && (o.dests?.has(sq) || o.premoveDests?.has(sq))) selected = sq
     else {
       if (o.premoves.length) o.onPremoveCancel?.()
@@ -319,7 +328,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     }
     const sq = squareAtEvent(e)
     if (e.button === 2) {
-      if (sq) drawing = { orig: sq, dest: null, brush: brushOf(e) }
+      if (sq) drawing = { orig: sq, brush: brushOf(e) }
       return
     }
     if (e.button !== 0) return
@@ -331,22 +340,17 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     const wasSelected = selected === sq
     press(sq)
     const node = sq && selected === sq ? nodes.get(placed.find(p => p.square === sq)?.id ?? -1) : undefined
-    if (sq && node) {
+    if (sq && node && o.moveMethod !== 'click') {
       el.setPointerCapture(e.pointerId)
       drag = { from: sq, node, x: e.clientX, y: e.clientY, moved: false, wasSelected }
+      follow(node, e)
     }
   }
 
   function onPointerMove(e: PointerEvent): void {
-    if (drawing) {
-      const dest = squareAtEvent(e)
-      if (dest !== drawing.dest) {
-        drawing.dest = dest
-        drawShapes()
-      }
-      return
-    }
-    if (!drag) return
+    if (drawing || !drag) return
+    follow(drag.node, e)
+    // Under 4px it is still a click on the piece (select it, or unselect it on a second click)
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return
     drag.moved = true
     const over = squareAtEvent(e)
@@ -354,11 +358,15 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
       hover = over
       drawMarks()
     }
+  }
+
+  // The grabbed piece is centred on the pointer from the press on, like chess.com
+  function follow(node: HTMLElement, e: PointerEvent): void {
     const r = el.getBoundingClientRect()
     const size = r.width / g().files
-    drag.node.style.transition = 'none'
-    drag.node.style.zIndex = '10'
-    drag.node.style.transform = `translate(${e.clientX - r.left - size / 2}px,${e.clientY - r.top - size / 2}px)`
+    node.style.transition = 'none'
+    node.style.zIndex = '10'
+    node.style.transform = `translate(${e.clientX - r.left - size / 2}px,${e.clientY - r.top - size / 2}px)`
   }
 
   function onPointerUp(e: PointerEvent): void {
@@ -385,9 +393,12 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
         settle(d.node)
         drawMarks()
       }
-    } else if (d.wasSelected && to === d.from) {
-      selected = null
-      drawMarks()
+    } else {
+      settle(d.node)
+      if (d.wasSelected && to === d.from) {
+        selected = null
+        drawMarks()
+      }
     }
   }
 

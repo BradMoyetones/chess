@@ -67,7 +67,7 @@ export function PositionEditor({ prefs }: { prefs: Preferences }) {
   return (
     <GameLayout
       outside={prefs.coordinates === "outside"}
-      board={<ChessBoard prefs={prefs} pieces={snap.pieces} dests={dests} onMove={move} onSquareClick={place} orientation={orientation} />}
+      board={<ChessBoard prefs={prefs} pieces={snap.pieces} dests={dests} showDests={false} onMove={move} onSquareClick={place} orientation={orientation} />}
       panel={
         <Panel
           icon={PencilRuler}
