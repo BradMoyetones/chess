@@ -2,7 +2,14 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.4/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [],
+  "fixed": [
+    [
+      "@chess-fw/core",
+      "@chess-fw/board",
+      "@chess-fw/react",
+      "@chess-fw/engine"
+    ]
+  ],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

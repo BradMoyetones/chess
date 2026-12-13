@@ -69,7 +69,10 @@ analysis.move('c5')                        // plays at the viewed node, creating
 analysis.pgn()
 
 const puzzle = createPuzzle({ fen, moves: ['g8h8', 'a1a8'] })   // Lichess format
-puzzle.move('a1a8')     // a wrong move returns { ok: false, reason: 'wrong' } and is not played
+puzzle.advance()        // plays the pending opponent move: the app picks the pause (snapshot.pending)
+puzzle.move('a1a8')     // a wrong move returns { ok: false, reason: 'wrong' }; it shows as snapshot.mistake
+puzzle.retry()          // takes the wrong move back
+puzzle.navigate('prev') // look back and forward without losing the live line
 puzzle.hint()
 
 const editor = createEditor()
