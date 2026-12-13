@@ -55,3 +55,15 @@ export function validChanges(changes: unknown): Partial<Preferences> {
 
 /** Duración de la animación en ms (los valores de lichess; chess.com no los publica) */
 export const ANIMATION_MS: Record<Preferences["animation"], number> = { none: 0, fast: 120, medium: 250, slow: 500 };
+
+export type TimeControl = { readonly base: number; readonly increment: number };
+
+/** La animación del ajuste, acortada por el ritmo como en lichess: con el tiempo estimado T = base + 40·incremento (s),
+ *  factor = (T − 60) / 300, entre 0 y 1,2; por debajo de 70 ms no se anima. En bala no hay animación (no resta
+ *  tiempo de juego); sin reloj (bots, análisis) o con la partida terminada, la del ajuste tal cual. */
+export function animationFor(animation: Preferences["animation"], clock?: TimeControl | null): number {
+  const ms = ANIMATION_MS[animation];
+  if (!clock) return ms;
+  const factor = Math.min(1.2, Math.max(0, (clock.base + 40 * clock.increment - 60) / 300));
+  return ms * factor < 70 ? 0 : Math.round(ms * factor);
+}
