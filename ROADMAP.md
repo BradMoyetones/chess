@@ -377,7 +377,9 @@ Cada fase termina con todo verde (`pnpm build && pnpm test`) y un commit por pas
    - importar un **subconjunto** de la base de Lichess (CC0, más de 6 millones de filas): por ejemplo, los ~100k más populares, para cuidar el disco del VPS;
    - rating de puzzles del jugador.
 
-### Fase 4: Partidas en vivo
+### Fase 4: Partidas en vivo · **hecha (2026-12-13)**
+Commits 4c6653e → 639b234. Probada con una partida real Brad vs Claude (mate en 80 jugadas, ratings guardados).
+
 Decidido con Brad (2026-12-13): `ws` con protocolo propio; cada jugada se guarda mientras se juega (la partida sobrevive a un reinicio o despliegue de `realtime`); ritmos de la rejilla de chess.com (1+0, 3+0, 3+2, 5+0, 10+0, 15+10, 30+0) con o sin rating; en esta fase se juega **retando por enlace** («Jugar con un amigo»), el emparejamiento automático es de la Fase 5. Ticket de entrada firmado con `node:crypto` (sin dependencias). Glicko‑2 propio desde el paper. Sonidos que faltan (notificación y poco tiempo) por el mismo método que el pack de madera.
 
 Orden: 4.1 contracts + ticket · 4.2 actor, jugadas, reloj y finales con tests de dos clientes simulados · 4.3 lag, aborto, reconexión por versión, espectadores · 4.4 tablas `game` y `rating`, Glicko‑2, guardado por jugada y al final · 4.5 web: reto por enlace, `/game/[id]`, sonidos · 4.6 prueba real: dos ventanas de prueba con dos cuentas, Brad en una y Claude en la otra, hasta un mate.
