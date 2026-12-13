@@ -36,6 +36,13 @@
       "when": 1797141271692,
       "tag": "0004_rapid_magneto",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797143551513,
+      "tag": "0005_tired_paladin",
+      "breakpoints": true
     }
   ]
 }

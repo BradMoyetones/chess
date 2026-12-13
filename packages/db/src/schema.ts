@@ -104,3 +104,25 @@ export const rating = pgTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.category] })],
 );
+
+/** A quién sigue cada persona (amigos, a la manera de lichess: seguir no pide permiso) */
+export const follow = pgTable(
+  "follow",
+  {
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    targetId: text("target_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.targetId] }), index("follow_target_idx").on(table.targetId)],
+);
+
+/** Bloqueos: quien bloquea no se empareja ni acepta retos de la persona bloqueada, ni ella de quien bloqueó */
+export const block = pgTable(
+  "block",
+  {
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    targetId: text("target_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.targetId] }), index("block_target_idx").on(table.targetId)],
+);

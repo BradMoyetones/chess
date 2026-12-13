@@ -46,6 +46,8 @@ export const clientMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("draw"), action: z.enum(["offer", "accept", "decline"]) }),
   z.object({ type: z.literal("rematch"), action: z.enum(["offer", "accept", "decline"]) }),
   z.object({ type: z.literal("ping"), t: z.number() }),
+  /** Emparejamiento rápido: entrar a la cola de un ritmo de la rejilla (`join` lleva ritmo y rating), o salir */
+  z.object({ type: z.literal("pool"), action: z.enum(["join", "leave"]), timeControl: timeControl.optional(), rated: z.boolean().optional() }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 
@@ -88,6 +90,8 @@ export const serverMessage = z.discriminatedUnion("type", [
   /** El rival se fue o volvió (la cuenta atrás para reclamar el abandono la lleva el servidor) */
   z.object({ type: z.literal("presence"), ...versioned, color, online: z.boolean() }),
   z.object({ type: z.literal("pong"), t: z.number() }),
+  /** La cola: esperando, fuera, o emparejado (con la partida nueva) */
+  z.object({ type: z.literal("pool"), status: z.enum(["waiting", "left", "paired"]), game: gameId.optional() }),
   z.object({ type: z.literal("error"), code: z.enum(["bad-message", "not-found", "not-your-turn", "illegal", "not-player", "ended"]), message: z.string() }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessage>;

@@ -222,3 +222,21 @@ test("el lag reportado vuelve al reloj de quien juega, dentro de su cuota", asyn
   assert.ok(moved.type === "move" && moved.clock.white > 180_000, JSON.stringify(moved));
   w.ws.close(); b.ws.close();
 });
+
+test("emparejamiento rápido: dos que buscan el mismo ritmo reciben la misma partida, con colores distintos", async () => {
+  const a = await connect(ana), b = await connect(bea);
+  a.send({ type: "pool", action: "join", timeControl: { base: 7, increment: 0 }, rated: true });
+  await a.until((m) => m.type === "error" && m.code === "bad-message"); // fuera de la rejilla
+  a.send({ type: "pool", action: "join", timeControl: { base: 300, increment: 0 }, rated: true });
+  b.send({ type: "pool", action: "join", timeControl: { base: 300, increment: 0 }, rated: true });
+  await a.until((m) => m.type === "pool" && m.status === "waiting");
+  const pa = await a.until((m) => m.type === "pool" && m.status === "paired", 3000);
+  const pb = await b.until((m) => m.type === "pool" && m.status === "paired", 3000);
+  const game = pa.type === "pool" ? pa.game! : "";
+  assert.equal(pb.type === "pool" && pb.game, game);
+  a.send({ type: "hello", game });
+  b.send({ type: "hello", game });
+  const sa = await a.until((m) => m.type === "state"), sb = await b.until((m) => m.type === "state");
+  assert.notEqual(sa.type === "state" && sa.you, sb.type === "state" && sb.you);
+  a.close(); b.close();
+});

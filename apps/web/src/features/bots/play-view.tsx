@@ -4,7 +4,7 @@
 import { createGame, positionOf, START_FEN, type Color } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
 import { categoryOf, TIME_CONTROLS } from "@chess/contracts";
-import { Bot as BotIcon, Flag, RotateCcw, Swords, Undo2, Users } from "lucide-react";
+import { Bot as BotIcon, Flag, RotateCcw, Swords, Undo2, Users, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -18,6 +18,7 @@ import { useEngine } from "@/features/engine/use-engine";
 import { usePreferences } from "@/features/preferences/provider";
 import { playSound } from "@/features/sound/sounds";
 import { createChallenge } from "@/features/live/actions";
+import { usePool } from "@/features/live/use-pool";
 import { Choice, Note, Switch } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -25,7 +26,7 @@ import { BotAvatar } from "./bot-avatar";
 import { BOTS, botOf, type Bot } from "./bots";
 
 const SIDES = { white: "Blancas", random: "Al azar", black: "Negras" } as const;
-const MODES = { bots: "Bots", friend: "Con un amigo" } as const;
+const MODES = { quick: "Partida rápida", bots: "Bots", friend: "Con un amigo" } as const;
 const CATEGORY = { bullet: "Bala", blitz: "Blitz", rapid: "Rápida", classical: "Clásica" } as const;
 const tcLabel = ({ base, increment }: { base: number; increment: number }) => (increment ? `${base / 60} | ${increment}` : `${base / 60} min`);
 type Side = keyof typeof SIDES;
@@ -34,7 +35,15 @@ const START = positionOf(START_FEN);
 export function PlayView({ me, signedIn }: { me: string; signedIn: boolean }) {
   const { prefs } = usePreferences();
   const router = useRouter();
-  const [mode, setMode] = useState<keyof typeof MODES>("bots");
+  const [mode, setMode] = useState<keyof typeof MODES>(signedIn ? "quick" : "bots");
+  const pool = usePool();
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (pool.status !== "waiting") return;
+    const timer = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, [pool.status]);
+  const waited = pool.status === "waiting" ? Math.floor((Date.now() - pool.since) / 1000) : 0;
   const [tc, setTc] = useState(4); // 10 min, el de por defecto de chess.com
   const [rated, setRated] = useState(true);
   const [creating, startCreating] = useTransition();
@@ -70,22 +79,28 @@ export function PlayView({ me, signedIn }: { me: string; signedIn: boolean }) {
       bottom={orientation === mine ? meBar : botBar}
       panel={
         <Panel
-          icon={mode === "bots" ? BotIcon : Users}
-          title={mode === "bots" ? "Jugar contra bots" : "Jugar con un amigo"}
+          icon={mode === "bots" ? BotIcon : mode === "quick" ? Zap : Users}
+          title={mode === "bots" ? "Jugar contra bots" : mode === "quick" ? "Partida rápida" : "Jugar con un amigo"}
           footer={
             mode === "bots" ? (
               <button type="button" className={btn.big} onClick={() => start()}>Jugar</button>
-            ) : signedIn ? (
-              <button type="button" className={btn.big} disabled={creating} onClick={challenge}>Crear reto</button>
+            ) : !signedIn ? (
+              <Link href="/login?next=/play" className={btn.big}>Entrar para jugar</Link>
+            ) : mode === "quick" ? (
+              pool.status === "idle" ? (
+                <button type="button" className={btn.big} onClick={() => void pool.join(TIME_CONTROLS[tc]!, rated)}>Buscar partida</button>
+              ) : (
+                <button type="button" className={`${btn.ghost} h-12`} onClick={pool.stop}>Cancelar búsqueda</button>
+              )
             ) : (
-              <Link href="/login?next=/play" className={btn.big}>Entrar para retar</Link>
+              <button type="button" className={btn.big} disabled={creating} onClick={challenge}>Crear reto</button>
             )
           }
         >
           <div className="border-b border-(--border) p-3">
-            <Choice value={mode} options={MODES} label="Modo" onChange={setMode} />
+            <Choice value={mode} options={MODES} label="Modo" onChange={(m) => { pool.stop(); setMode(m); }} />
           </div>
-          {mode === "friend" ? (
+          {mode !== "bots" ? (
             <div className="flex flex-col gap-5 p-4">
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium">Ritmo</p>
@@ -99,10 +114,12 @@ export function PlayView({ me, signedIn }: { me: string; signedIn: boolean }) {
                   ))}
                 </div>
               </div>
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-medium">Juegas con</p>
-                <Choice value={side} options={SIDES} label="Juegas con" onChange={setSide} />
-              </div>
+              {mode === "friend" && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-medium">Juegas con</p>
+                  <Choice value={side} options={SIDES} label="Juegas con" onChange={setSide} />
+                </div>
+              )}
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-sm font-medium">Con rating</p>
@@ -110,8 +127,17 @@ export function PlayView({ me, signedIn }: { me: string; signedIn: boolean }) {
                 </div>
                 <Switch checked={rated} onChange={setRated} label="Con rating" />
               </div>
-              <p className="text-sm text-muted-foreground">Te damos un enlace para compartir; la partida empieza cuando lo acepten.</p>
-              {problem && <Note tone="error">{problem}</Note>}
+              {mode === "friend" ? (
+                <p className="text-sm text-muted-foreground">Te damos un enlace para compartir; la partida empieza cuando lo acepten.</p>
+              ) : pool.status !== "idle" ? (
+                <p role="status" className="rounded-xl bg-primary/8 px-4 py-3 text-sm font-medium">
+                  {pool.status === "connecting" ? "Conectando…" : `Buscando rival · ${Math.floor(waited / 60)}:${String(waited % 60).padStart(2, "0")}`}
+                  <span className="block text-xs font-normal text-muted-foreground">Te emparejamos con alguien de rating parecido; si tarda, ampliamos el rango.</span>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">Te emparejamos con alguien de tu nivel en este ritmo. Los colores se sortean.</p>
+              )}
+              {(problem || pool.error) && <Note tone="error">{problem ?? pool.error}</Note>}
             </div>
           ) : (
           <>

@@ -145,7 +145,7 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
       const color = colorOf(conn);
       const s = game.getSnapshot();
       const playing = s.status.kind === "playing";
-      if (message.type === "hello" || message.type === "ping") return;
+      if (message.type === "hello" || message.type === "ping" || message.type === "pool") return;
       if (!color) return error(conn, "not-player", "Estás mirando esta partida.");
 
       if (message.type === "rematch") {

@@ -1,6 +1,6 @@
 // Dónde viven las partidas fuera de la memoria del actor. Aquí, la forma y un almacén en memoria (tests y desarrollo);
 // el de Postgres llega en el paso 4.4 con la misma interfaz.
-import { newGameId, type GameState, type TimeControl } from "@chess/contracts";
+import { newGameId, type Category, type GameState, type TimeControl } from "@chess/contracts";
 
 export type Player = GameState["white"];
 export type Ratings = NonNullable<GameState["ratings"]>;
@@ -28,6 +28,11 @@ export interface GameStore {
   finish(id: string, result: GameState["result"], termination: Termination): Promise<Ratings | null>;
   /** La revancha: misma gente y ritmo, colores cambiados */
   rematch(from: GameRecord): Promise<string>;
+  /** Para el emparejamiento: el rating de la base (nunca el que diga el cliente) y a quién bloqueó */
+  ratingOf(userId: string, category: Category): Promise<number>;
+  blocksOf(userId: string): Promise<ReadonlySet<string>>;
+  /** Una partida nueva ya en juego (la crea el emparejamiento) */
+  createGame(input: { white: { id: string; name: string }; black: { id: string; name: string }; timeControl: TimeControl; rated: boolean }): Promise<string>;
 }
 
 export function memoryStore(records: readonly GameRecord[] = []): GameStore & { readonly games: Map<string, GameRecord & { result?: string; termination?: string }> } {
@@ -49,6 +54,18 @@ export function memoryStore(records: readonly GameRecord[] = []): GameStore & { 
     async rematch(from) {
       const id = newGameId();
       games.set(id, { ...from, id, white: from.black, black: from.white, moves: [] });
+      return id;
+    },
+    async ratingOf() {
+      return 1500;
+    },
+    async blocksOf() {
+      return new Set();
+    },
+    async createGame({ white, black, timeControl, rated }) {
+      const id = newGameId();
+      const player = (p: { id: string; name: string }) => ({ ...p, rating: 1500, provisional: true });
+      games.set(id, { id, white: player(white), black: player(black), timeControl, rated, moves: [] });
       return id;
     },
   };

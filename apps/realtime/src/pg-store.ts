@@ -1,7 +1,7 @@
 // Las partidas en Postgres (tablas game y rating de @chess/db). Cada jugada se guarda al momento; al terminar, resultado
 // y ratings van en una sola transacción, con la fila de la partida bloqueada para que un final no se cuente dos veces.
 import { categoryOf, newGameId } from "@chess/contracts";
-import { db, game, rating, userProfile } from "@chess/db";
+import { block, db, game, rating, userProfile } from "@chess/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { isProvisional, NEW_PLAYER, update, type Glicko } from "./glicko.ts";
 import type { GameRecord, GameStore, Player, Ratings, Termination } from "./store.ts";
@@ -89,6 +89,21 @@ export function pgStore(): GameStore {
           .where(eq(game.id, id));
         return ratings;
       });
+    },
+
+    async ratingOf(userId, category) {
+      const [r] = await db.select({ rating: rating.rating }).from(rating).where(and(eq(rating.userId, userId), eq(rating.category, category)));
+      return r?.rating ?? NEW_PLAYER.rating;
+    },
+
+    async blocksOf(userId) {
+      return new Set((await db.select({ targetId: block.targetId }).from(block).where(eq(block.userId, userId))).map((b) => b.targetId));
+    },
+
+    async createGame({ white, black, timeControl, rated }) {
+      const id = newGameId();
+      await db.insert(game).values({ id, whiteId: white.id, blackId: black.id, base: timeControl.base, increment: timeControl.increment, rated, status: "playing" });
+      return id;
     },
 
     async rematch(from) {
