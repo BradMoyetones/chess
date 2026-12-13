@@ -14,7 +14,7 @@ export const TIME_CONTROLS = [
   { base: 1800, increment: 0 },
 ] as const;
 
-export const timeControl = z.object({ base: z.number().int().min(15).max(10_800), increment: z.number().int().min(0).max(180) });
+export const timeControl = z.object({ base: z.number().int().min(1).max(10_800), increment: z.number().int().min(0).max(180) });
 export type TimeControl = z.infer<typeof timeControl>;
 
 export type Category = "bullet" | "blitz" | "rapid" | "classical";
@@ -25,6 +25,9 @@ export function categoryOf({ base, increment }: TimeControl): Category {
 }
 
 export const gameId = z.string().regex(/^[A-Za-z0-9]{8}$/);
+const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789";
+/** Un id de partida nuevo: 8 caracteres al azar (crypto del navegador o de Node) */
+export const newGameId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => ID_CHARS[b % ID_CHARS.length]).join("");
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 const color = z.enum(["white", "black"]);
 
@@ -44,7 +47,7 @@ export type ClientMessage = z.infer<typeof clientMessage>;
 
 const player = z.object({ id: z.string(), name: z.string(), rating: z.number().int().nullable(), provisional: z.boolean() });
 const clock = z.object({ white: z.number(), black: z.number() });
-export const termination = z.enum(["checkmate", "stalemate", "insufficient", "fifty", "threefold", "timeout", "resign", "agreement", "abort", "abandon"]);
+export const termination = z.enum(["checkmate", "stalemate", "insufficient", "fifty-moves", "threefold", "timeout", "resign", "agreement", "abort", "abandon"]);
 const result = z.enum(["1-0", "0-1", "1/2-1/2", "*"]);
 const ratingChange = z.object({ before: z.number().int(), after: z.number().int() });
 

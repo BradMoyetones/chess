@@ -1,0 +1,167 @@
+// Integración con clientes WebSocket de verdad: lo que el cliente manda nunca decide un resultado; el servidor sí.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { parseServer, type ServerMessage } from "@chess/contracts";
+import { signTicket } from "@chess/contracts/ticket";
+import { WebSocket } from "ws";
+import { createRealtimeServer } from "./server.ts";
+import { memoryStore, type GameRecord } from "./store.ts";
+
+const SECRET = "s".repeat(40);
+const ana = { id: "u-ana", name: "ana", rating: 1500, provisional: true };
+const bea = { id: "u-bea", name: "bea", rating: 1500, provisional: true };
+const record = (id: string, base = 180): GameRecord => ({ id, white: ana, black: bea, timeControl: { base, increment: 0 }, rated: false, moves: [] });
+
+const store = memoryStore([record("Fools000"), record("Resign00"), record("Draw0000"), record("Flag0000", 1), record("Again000"), record("Spoof000")]);
+const server = createRealtimeServer({ port: 0, secret: SECRET, store });
+after(() => server.close());
+
+type Client = { ws: WebSocket; seen: ServerMessage[]; send(m: object | string): void; until(pred: (m: ServerMessage) => boolean, ms?: number): Promise<ServerMessage>; close(): void };
+async function connect(user: { id: string; name: string } | null, ticket?: string): Promise<Client> {
+  const t = ticket ?? (user ? signTicket({ sub: user.id, name: user.name }, SECRET) : "");
+  const ws = new WebSocket(`ws://localhost:${server.port()}/?ticket=${encodeURIComponent(t)}`);
+  const seen: ServerMessage[] = [];
+  const waiters = new Set<() => void>();
+  ws.on("message", (d) => {
+    const m = parseServer(String(d));
+    assert.ok(m, `mensaje del servidor fuera de contrato: ${d}`);
+    seen.push(m);
+    for (const w of waiters) w();
+  });
+  await new Promise<void>((resolve, reject) => { ws.once("open", () => resolve()); ws.once("close", () => resolve()); ws.once("error", reject); });
+  return {
+    ws,
+    seen,
+    send: (m) => ws.send(typeof m === "string" ? m : JSON.stringify(m)),
+    until(pred, ms = 3000) {
+      const found = seen.find(pred);
+      if (found) return Promise.resolve(found);
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`no llegó; visto: ${JSON.stringify(seen.map((m) => m.type))}`)), ms);
+        const check = () => { const m = seen.find(pred); if (m) { clearTimeout(timer); waiters.delete(check); resolve(m); } };
+        waiters.add(check);
+      });
+    },
+    close: () => ws.close(),
+  };
+}
+const closed = (c: Client) => new Promise<number>((r) => (c.ws.readyState === WebSocket.CLOSED ? r(1006) : c.ws.once("close", (code) => r(code))));
+
+test("sin ticket, con uno falso o caducado, el socket se cierra", async () => {
+  for (const ticket of ["", "falso.firma", signTicket({ sub: ana.id, name: "ana" }, SECRET, Date.now() - 120_000)]) {
+    const c = await connect(null, ticket);
+    assert.equal(await closed(c), 4401);
+  }
+});
+
+test("mate del pastor bobo: turnos, ilegales, repetidas y un espectador que no puede jugar", async () => {
+  const w = await connect(ana), b = await connect(bea), watcher = await connect({ id: "u-otro", name: "otro" });
+  for (const c of [w, b, watcher]) c.send({ type: "hello", game: "Fools000" });
+  const st = (await w.until((m) => m.type === "state")) as Extract<ServerMessage, { type: "state" }>;
+  assert.equal(st.you, "white");
+  assert.equal(((await watcher.until((m) => m.type === "state")) as Extract<ServerMessage, { type: "state" }>).you, null);
+
+  b.send({ type: "move", uci: "e7e5", ply: 0 });
+  await b.until((m) => m.type === "error" && m.code === "not-your-turn");
+  w.send({ type: "move", uci: "e2e5", ply: 0 });
+  await w.until((m) => m.type === "error" && m.code === "illegal");
+  watcher.send({ type: "move", uci: "f2f3", ply: 0 });
+  await watcher.until((m) => m.type === "error" && m.code === "not-player");
+
+  w.send({ type: "move", uci: "f2f3", ply: 0 });
+  w.send({ type: "move", uci: "f2f3", ply: 0 }); // reintento: se descarta
+  await b.until((m) => m.type === "move" && m.uci === "f2f3");
+  b.send({ type: "move", uci: "e7e5", ply: 1 });
+  await w.until((m) => m.type === "move" && m.uci === "e7e5");
+  w.send({ type: "move", uci: "g2g4", ply: 2 });
+  await b.until((m) => m.type === "move" && m.uci === "g2g4");
+  b.send({ type: "move", uci: "d8h4", ply: 3 });
+
+  for (const c of [w, b, watcher]) {
+    const end = await c.until((m) => m.type === "end");
+    assert.deepEqual([end.type === "end" && end.result, end.type === "end" && end.termination], ["0-1", "checkmate"]);
+  }
+  assert.equal(w.seen.filter((m) => m.type === "move" && m.uci === "f2f3").length, 1);
+  assert.deepEqual(store.games.get("Fools000")!.moves, ["f2f3", "e7e5", "g2g4", "d8h4"]);
+  w.send({ type: "move", uci: "a2a3", ply: 4 });
+  await w.until((m) => m.type === "error" && m.code === "ended");
+  for (const c of [w, b, watcher]) c.close();
+});
+
+test("lo que no es del protocolo no cambia nada", async () => {
+  const w = await connect(ana);
+  w.send({ type: "hello", game: "Spoof000" });
+  await w.until((m) => m.type === "state");
+  for (const bad of ['{"type":"end","result":"1-0"}', "basura", '{"type":"move","uci":"e2e4"}']) w.send(bad);
+  await w.until((m) => w.seen.filter((x) => x.type === "error" && x.code === "bad-message").length === 3);
+  assert.equal(store.games.get("Spoof000")!.moves.length, 0);
+  assert.equal(w.seen.some((m) => m.type === "end"), false);
+  w.close();
+});
+
+test("rendirse termina la partida y la revancha cambia los colores", async () => {
+  const w = await connect(ana), b = await connect(bea);
+  w.send({ type: "hello", game: "Resign00" });
+  b.send({ type: "hello", game: "Resign00" });
+  await b.until((m) => m.type === "state");
+  w.send({ type: "move", uci: "e2e4", ply: 0 });
+  await b.until((m) => m.type === "move");
+  w.send({ type: "resign" });
+  const end = await b.until((m) => m.type === "end");
+  assert.deepEqual(end.type === "end" && [end.result, end.termination], ["0-1", "resign"]);
+  w.send({ type: "rematch", action: "offer" });
+  await b.until((m) => m.type === "rematch" && m.action === "offer");
+  b.send({ type: "rematch", action: "accept" });
+  const next = await w.until((m) => m.type === "next");
+  const nextGame = store.games.get(next.type === "next" ? next.game : "")!;
+  assert.deepEqual([nextGame.white.id, nextGame.black.id], [bea.id, ana.id]);
+  w.close(); b.close();
+});
+
+test("tablas de mutuo acuerdo", async () => {
+  const w = await connect(ana), b = await connect(bea);
+  w.send({ type: "hello", game: "Draw0000" });
+  b.send({ type: "hello", game: "Draw0000" });
+  await b.until((m) => m.type === "state");
+  w.send({ type: "draw", action: "accept" }); // aceptar sin oferta: nada
+  w.send({ type: "draw", action: "offer" });
+  await b.until((m) => m.type === "draw" && m.action === "offer");
+  b.send({ type: "draw", action: "accept" });
+  const end = await w.until((m) => m.type === "end");
+  assert.deepEqual(end.type === "end" && [end.result, end.termination], ["1/2-1/2", "agreement"]);
+  w.close(); b.close();
+});
+
+test("el reloj del servidor decide el tiempo", async () => {
+  const w = await connect(ana), b = await connect(bea);
+  w.send({ type: "hello", game: "Flag0000" });
+  b.send({ type: "hello", game: "Flag0000" });
+  await b.until((m) => m.type === "state");
+  w.send({ type: "move", uci: "e2e4", ply: 0 });
+  await b.until((m) => m.type === "move");
+  b.send({ type: "move", uci: "e7e5", ply: 1 }); // aquí empieza a correr el reloj de blancas: 1 s
+  const end = await w.until((m) => m.type === "end", 4000);
+  assert.deepEqual(end.type === "end" && [end.result, end.termination], ["0-1", "timeout"]);
+  w.close(); b.close();
+});
+
+test("al volver con `since` llega solo lo que faltaba", async () => {
+  const w = await connect(ana), b = await connect(bea);
+  w.send({ type: "hello", game: "Again000" });
+  b.send({ type: "hello", game: "Again000" });
+  await w.until((m) => m.type === "state");
+  w.send({ type: "move", uci: "d2d4", ply: 0 });
+  const first = await b.until((m) => m.type === "move");
+  const lastSeen = "v" in first ? first.v : 0;
+  b.close();
+  w.send({ type: "move", uci: "d7d5", ply: 1 }); // no: es turno de negras
+  await w.until((m) => m.type === "error" && m.code === "not-your-turn");
+  const b2 = await connect(bea);
+  b2.send({ type: "hello", game: "Again000", since: lastSeen });
+  await b2.until((m) => m.type === "presence" && m.color === "black" && m.online);
+  assert.equal(b2.seen.some((m) => m.type === "state"), false);
+  assert.equal(b2.seen.some((m) => m.type === "move"), false); // la jugada ya la tenía
+  b2.send({ type: "move", uci: "d7d5", ply: 1 });
+  await w.until((m) => m.type === "move" && m.uci === "d7d5");
+  w.close(); b2.close();
+});

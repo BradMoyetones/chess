@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { categoryOf, parseClient, TIME_CONTROLS } from "./messages.ts";
+import { categoryOf, gameId, newGameId, parseClient, TIME_CONTROLS } from "./messages.ts";
 
 test("solo pasan mensajes con forma válida", () => {
   assert.deepEqual(parseClient('{"type":"move","uci":"e7e8q","ply":12}'), { type: "move", uci: "e7e8q", ply: 12 });
@@ -10,4 +10,10 @@ test("solo pasan mensajes con forma válida", () => {
 
 test("la categoría sale de base + 40·incremento, como lichess", () => {
   assert.deepEqual(TIME_CONTROLS.map(categoryOf), ["bullet", "blitz", "blitz", "blitz", "rapid", "rapid", "classical"]);
+});
+
+test("los ids nuevos cumplen el formato y no se repiten", () => {
+  const ids = Array.from({ length: 200 }, newGameId);
+  assert.ok(ids.every((id) => gameId.safeParse(id).success));
+  assert.equal(new Set(ids).size, ids.length);
 });
