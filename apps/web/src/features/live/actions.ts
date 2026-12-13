@@ -6,6 +6,7 @@ import { db, game } from "@chess/db";
 import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { getUser } from "@/features/auth/session";
 import { getProfile } from "@/features/profile/profiles";
+import { isBlockedBetween } from "@/features/social/queries";
 
 const player = async () => {
   const user = await getUser();
@@ -26,6 +27,8 @@ export async function createChallenge(input: { base: number; increment: number; 
 export async function acceptChallenge(id: string): Promise<{ ok: true } | { error: string }> {
   const me = await player();
   if (!me) return { error: "Entra para aceptar el reto." };
+  const [open] = await db.select({ createdBy: game.createdBy }).from(game).where(eq(game.id, id));
+  if (open?.createdBy && (await isBlockedBetween(open.createdBy, me.id))) return { error: "No puedes aceptar este reto." };
   // Un solo UPDATE condicionado ocupa el asiento libre y empieza la partida: si dos lo aceptan a la vez, entra uno
   const [taken] = await db
     .update(game)

@@ -1,6 +1,6 @@
 // Las vistas de juego (jugar, puzzles, análisis, editor, ajustes) con el reparto de chess.com: barra lateral fija a la
 // izquierda (170 px; solo íconos en pantallas medianas) y el contenido a todo el alto. En móvil, el header de Koma.
-import { LogIn, Settings } from "lucide-react";
+import { LogIn, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { site } from "@/config/site";
@@ -61,10 +61,23 @@ async function Account({ path }: { path: string }) {
   const profile = await getProfile(user.id);
   return (
     <>
-      <Link href={profile ? "/settings" : "/signup"} aria-current={path === "/settings" ? "page" : undefined} title="Ajustes" className={item}>
-        <Settings className="size-5 shrink-0" aria-hidden />
-        <span className={`${label} truncate`}>{profile?.handle ?? "Elige tu nombre"}</span>
-      </Link>
+      {profile ? (
+        <>
+          <Link href={`/u/${encodeURIComponent(profile.handle)}`} aria-current={path === "/u" ? "page" : undefined} title="Tu perfil" className={item}>
+            <UserRound className="size-5 shrink-0" aria-hidden />
+            <span className={`${label} truncate`}>{profile.handle}</span>
+          </Link>
+          <Link href="/settings" aria-current={path === "/settings" ? "page" : undefined} title="Ajustes" className={item}>
+            <Settings className="size-5 shrink-0" aria-hidden />
+            <span className={label}>Ajustes</span>
+          </Link>
+        </>
+      ) : (
+        <Link href="/signup" title="Elige tu nombre" className={item}>
+          <Settings className="size-5 shrink-0" aria-hidden />
+          <span className={`${label} truncate`}>Elige tu nombre</span>
+        </Link>
+      )}
       <SignOutButton label labelClassName={label} className={`${item} flex-row-reverse justify-end [&_svg]:size-5`} />
     </>
   );

@@ -1,7 +1,7 @@
-import { Crown, Microscope, PencilRuler, Puzzle, type LucideIcon } from "lucide-react";
+import { Crown, Microscope, PencilRuler, Puzzle, Trophy, type LucideIcon } from "lucide-react";
 import type { NAV } from "./nav";
 
-const ICONS: Record<(typeof NAV)[number]["icon"], LucideIcon> = { play: Crown, puzzles: Puzzle, analysis: Microscope, editor: PencilRuler };
+const ICONS: Record<(typeof NAV)[number]["icon"], LucideIcon> = { play: Crown, puzzles: Puzzle, analysis: Microscope, editor: PencilRuler, leaderboard: Trophy };
 
 export function NavIcon({ name }: { name: keyof typeof ICONS }) {
   const Icon = ICONS[name];

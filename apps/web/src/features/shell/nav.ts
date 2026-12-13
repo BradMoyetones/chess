@@ -5,6 +5,7 @@ export const NAV = [
   { href: "/puzzles", label: "Puzzles", icon: "puzzles" },
   { href: "/analysis", label: "Análisis", icon: "analysis" },
   { href: "/editor", label: "Editor", icon: "editor" },
+  { href: "/leaderboard", label: "Clasificación", icon: "leaderboard" },
 ] as const;
 
 /** Una fila del menú móvil */
