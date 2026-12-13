@@ -19,6 +19,8 @@ RUN addgroup -S chess && adduser -S chess -G chess
 COPY --from=build --chown=chess:chess /app/apps/web/.next/standalone ./
 COPY --from=build --chown=chess:chess /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build --chown=chess:chess /app/apps/web/public ./apps/web/public
+# Lo que se lee del disco en tiempo de ejecución: la documentación y los lanzamientos (MDX)
+COPY --from=build --chown=chess:chess /app/apps/web/src/content ./apps/web/src/content
 USER chess
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]

@@ -1,0 +1,34 @@
+---
+title: "@chess-fw/react"
+description: Hooks y componentes sobre el contrato del store, sin volver a pintar React en cada tic del reloj.
+order: 4
+---
+
+## Uso
+
+```tsx
+import { createGame } from '@chess-fw/core'
+import { Board, Clock, useGame, useStore } from '@chess-fw/react'
+
+const pieces = { id: 'mine', name: 'Mine', url: '/pieces/{c}{Role}.svg' }
+
+export function Play() {
+  const game = useGame(() => createGame({ clock: { initial: 300_000, increment: 0 } }))
+  const status = useStore(game, (s) => s.status) // solo se vuelve a pintar si cambia
+  return (
+    <>
+      <Clock store={game} color="black" />
+      <Board store={game} color="white" pieceSet={pieces} />
+      <Clock store={game} color="white" />
+      {status.kind === 'ended' && <p>{status.result}</p>}
+    </>
+  )
+}
+```
+
+## Qué trae
+
+- `useGame(create)`: crea el store una vez y lo libera al desmontar.
+- `useStore(store, selector)`: `useSyncExternalStore` con selector.
+- `<Board>`: el tablero de `@chess-fw/board`; con `store` lo sigue solo, y cualquier opción del tablero va como prop.
+- `<Clock>`: escribe su texto en cada cuadro sin pasar por React.
