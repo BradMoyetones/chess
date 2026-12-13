@@ -1,0 +1,61 @@
+{
+  "name": "@chess-fw/engine",
+  "description": "UCI engine client for @chess-fw: a queued search API with MultiPV, evaluations from white's side, timeouts and pluggable worker or Node transports. Bring your own engine (such as Stockfish).",
+  "version": "0.0.0",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": {
+    "name": "Brad Moyetones",
+    "url": "https://github.com/BradMoyetones"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BradMoyetones/chess.git",
+    "directory": "packages/engine"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "chess",
+    "uci",
+    "stockfish",
+    "engine",
+    "web-worker",
+    "typescript"
+  ],
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest run",
+    "check-types": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@chess-fw/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@chess-fw/core": "workspace:*",
+    "tsdown": "0.23.10",
+    "@types/node": "^26.1.0"
+  }
+}

@@ -1,0 +1,52 @@
+# Producción en Coolify (build pack "Docker Compose"), como Koma. La base es `chess` en el Postgres de crater-id
+# (recurso crater-id-postgres; el host es el nombre del contenedor, el uuid del recurso) con su propio rol `chess` y sin
+# acceso a otras bases; se alcanza por la red externa `coolify`. Coolify guarda SERVICE_PASSWORD_POSTGRES (la clave del
+# rol); el resto se carga en su panel. Dominios en Coolify: web → https://chess.cratercore.com, realtime →
+# https://chess.cratercore.com/ws (misma raíz, sin certificado aparte; realtime no mira la ruta).
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+    environment:
+      DATABASE_URL: postgres://chess:${SERVICE_PASSWORD_POSTGRES}@gvrpkavgpol5psrjajcth8xp:5432/chess
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      AUTH_COOKIE_PREFIX: chess
+      CRATER_ID_ISSUER: https://id.cratercore.com/api/auth
+      CRATER_ID_CLIENT_ID: ${CRATER_ID_CLIENT_ID}
+      CRATER_ID_CLIENT_SECRET: ${CRATER_ID_CLIENT_SECRET}
+      REALTIME_SECRET: ${REALTIME_SECRET}
+      REALTIME_URL: wss://chess.cratercore.com/ws
+    networks: [coolify]
+    depends_on:
+      realtime:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  realtime:
+    build:
+      context: .
+      dockerfile: apps/realtime/Dockerfile
+    environment:
+      DATABASE_URL: postgres://chess:${SERVICE_PASSWORD_POSTGRES}@gvrpkavgpol5psrjajcth8xp:5432/chess
+      REALTIME_SECRET: ${REALTIME_SECRET}
+      PORT: "3101"
+    networks: [coolify]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 3101"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+networks:
+  coolify:
+    external: true

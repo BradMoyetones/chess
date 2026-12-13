@@ -1,0 +1,42 @@
+---
+title: "@chess-fw/board"
+description: Un tablero para el DOM sin framework, con la sensación de chess.com y temas como datos.
+order: 3
+---
+
+## Uso
+
+```ts
+import { createGame } from '@chess-fw/core'
+import { bind, createBoard } from '@chess-fw/board'
+
+const game = createGame()
+const board = createBoard(document.getElementById('board')!, {
+  pieceSet: { id: 'mine', name: 'Mine', url: '/pieces/{c}{Role}.svg' },
+})
+bind(board, game) // el tablero sigue a la partida y le manda las jugadas
+```
+
+`board.set({...})` cambia cualquier opción; solo se vuelve a dibujar lo que cambió.
+
+## Cómo se siente
+
+La pieza se centra en el puntero al pulsarla; soltarla o devolverla es instantáneo, y solo se animan las jugadas con
+clic y las de la app. Las flechas (clic derecho; Shift, Ctrl y Alt cambian el color) aparecen al soltar.
+
+## Opciones
+
+| Opción | Qué hace |
+| --- | --- |
+| `moveMethod` | `'both'` (por defecto), `'drag'` o `'click'` |
+| `showDests`, `showLastMove` | puntos de destino y última jugada resaltada |
+| `autoQueen` | corona sin preguntar; con Alt pregunta igual |
+| `coordinates` | `'inside'`, `'outside'` o `false` |
+| `animation` | ms de las jugadas con clic y de la app; 0 la apaga |
+| `badges` | insignias de fin de partida: tiñen la casilla, muestran el texto y quedan en la esquina |
+| `marks` | casillas teñidas con su propio color (una jugada equivocada de un puzzle) |
+
+## Temas
+
+Piezas y tableros son datos: colores CSS, una imagen del tablero entero o texturas por casilla. Este sitio guarda los
+suyos en un `catalog.json`, sin tocar código para sumar uno.

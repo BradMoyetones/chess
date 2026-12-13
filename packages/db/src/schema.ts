@@ -1,0 +1,128 @@
+import { sql } from "drizzle-orm";
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { user } from "./auth-schema.ts";
+
+export * from "./auth-schema.ts";
+
+/**
+ * Lo propio del sitio por persona. El handle se elige en el primer ingreso (Crater ID no tiene claim de username) y es
+ * único sin distinguir mayúsculas; se guarda como se escribió.
+ */
+export const userProfile = pgTable(
+  "user_profile",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    handle: text("handle").notNull(),
+    /** Ajustes de quien juega (piezas, tablero, coordenadas…): los valida apps/web, así un ajuste nuevo no pide migración */
+    preferences: jsonb("preferences").$type<Record<string, unknown>>().default({}).notNull(),
+    puzzleRating: integer("puzzle_rating").default(1500).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("user_profile_handle_lower_idx").on(sql`lower(${table.handle})`)],
+);
+
+/** Subconjunto de la base de puzzles de Lichess (CC0): los más jugados de cada franja de rating. `moves` en UCI. */
+export const puzzle = pgTable(
+  "puzzle",
+  {
+    id: text("id").primaryKey(),
+    fen: text("fen").notNull(),
+    moves: text("moves").notNull(),
+    rating: integer("rating").notNull(),
+    themes: text("themes").notNull(),
+    plays: integer("plays").notNull(),
+  },
+  (table) => [index("puzzle_rating_idx").on(table.rating)],
+);
+
+/** El primer intento de cada persona en cada puzzle: es el que cuenta para su rating. */
+export const puzzleAttempt = pgTable(
+  "puzzle_attempt",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    puzzleId: text("puzzle_id")
+      .notNull()
+      .references(() => puzzle.id, { onDelete: "cascade" }),
+    win: boolean("win").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.puzzleId] })],
+);
+
+/**
+ * Una partida en vivo. Nace como reto (`open`, con un solo asiento ocupado), pasa a `playing` cuando alguien lo acepta y
+ * a `ended` al terminar. `realtime` guarda cada jugada al momento (moves en UCI separadas por espacio y los relojes tras
+ * la última), así una partida sobrevive a un reinicio. Los ratings antes y después quedan en la partida.
+ */
+export const game = pgTable(
+  "game",
+  {
+    id: text("id").primaryKey(),
+    whiteId: text("white_id").references(() => user.id, { onDelete: "set null" }),
+    blackId: text("black_id").references(() => user.id, { onDelete: "set null" }),
+    /** Quien creó el reto */
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    base: integer("base").notNull(),
+    increment: integer("increment").notNull(),
+    rated: boolean("rated").notNull(),
+    status: text("status").$type<"open" | "playing" | "ended">().notNull(),
+    moves: text("moves").default("").notNull(),
+    whiteMs: integer("white_ms"),
+    blackMs: integer("black_ms"),
+    lastMoveAt: timestamp("last_move_at"),
+    result: text("result").default("*").notNull(),
+    termination: text("termination"),
+    whiteRating: integer("white_rating"),
+    blackRating: integer("black_rating"),
+    whiteRatingAfter: integer("white_rating_after"),
+    blackRatingAfter: integer("black_rating_after"),
+    /** La revancha de esta partida, si la hubo */
+    rematchId: text("rematch_id"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    endedAt: timestamp("ended_at"),
+  },
+  (table) => [index("game_white_idx").on(table.whiteId), index("game_black_idx").on(table.blackId), index("game_status_idx").on(table.status)],
+);
+
+/** Glicko-2 por persona y ritmo (bullet, blitz, rapid, classical). Sin fila = 1500 ± 500 (provisional). */
+export const rating = pgTable(
+  "rating",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    category: text("category").$type<"bullet" | "blitz" | "rapid" | "classical">().notNull(),
+    rating: doublePrecision("rating").notNull(),
+    deviation: doublePrecision("deviation").notNull(),
+    volatility: doublePrecision("volatility").notNull(),
+    games: integer("games").default(0).notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.category] })],
+);
+
+/** A quién sigue cada persona (amigos, a la manera de lichess: seguir no pide permiso) */
+export const follow = pgTable(
+  "follow",
+  {
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    targetId: text("target_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.targetId] }), index("follow_target_idx").on(table.targetId)],
+);
+
+/** Bloqueos: quien bloquea no se empareja ni acepta retos de la persona bloqueada, ni ella de quien bloqueó */
+export const block = pgTable(
+  "block",
+  {
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    targetId: text("target_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.targetId] }), index("block_target_idx").on(table.targetId)],
+);

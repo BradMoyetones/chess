@@ -1,0 +1,48 @@
+---
+title: "@chess-fw/core"
+description: Reglas, estado de la partida y los cuatro modos (partida, análisis, puzzle y editor), con PGN completo y relojes.
+order: 2
+---
+
+## Partida
+
+```ts
+import { createGame } from '@chess-fw/core'
+
+const game = createGame({ clock: { initial: 300_000, increment: 2_000 }, premove: 'white' })
+game.move('e4')                 // SAN, UCI o { from, to, promotion }
+game.getSnapshot().live.dests   // a dónde puede ir cada pieza
+game.navigate('prev')           // mirar atrás sin perder la línea viva
+game.resign('black')
+```
+
+Una jugada ilegal nunca entra: `move()` devuelve `{ ok: false, reason }`. El final (mate, ahogado, repetición, 50
+jugadas, material insuficiente, tiempo) lo decide el core.
+
+## Relojes
+
+Los relojes no hacen tic: guardan cuánto le queda a cada uno y desde cuándo corre el reloj activo, y un único
+temporizador cae la bandera. El reloj arranca cuando los dos han hecho su primera jugada.
+
+## Análisis, puzzles y editor
+
+```ts
+import { createAnalysis, createEditor, createPuzzle } from '@chess-fw/core'
+
+const analysis = createAnalysis({ pgn }) // variantes, comentarios, NAGs, flechas
+analysis.move('c5')                      // juega en la posición vista y crea una variante
+
+const puzzle = createPuzzle({ fen, moves: ['g8h8', 'a1a8'] }) // formato de Lichess
+puzzle.advance()    // juega la jugada pendiente del rival: la app elige la pausa
+puzzle.move('a1a8') // una equivocada devuelve { ok: false, reason: 'wrong' } y queda como mistake
+puzzle.retry()      // deshace la equivocada
+
+const editor = createEditor()
+editor.put('e4', { color: 'white', role: 'q' })
+editor.getSnapshot().fen
+```
+
+## PGN
+
+`parsePgn` y `writePgn` leen y escriben cabeceras, FEN, variantes, comentarios, NAGs y las anotaciones `[%clk]`,
+`[%eval]`, `[%cal]` y `[%csl]`, ida y vuelta sin perder nada.

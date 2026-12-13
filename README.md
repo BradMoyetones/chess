@@ -1,11 +1,11 @@
 # Chess Framework
 
-A headless, purely Object-Oriented Chess Engine and Framework written in TypeScript. 
+A framework-agnostic chess framework written in TypeScript: rules, game state and modes in `@chess-fw/core`, with board and framework adapters on the way (see [ROADMAP.md](./ROADMAP.md)). 
 This repository is managed as a monorepo using [pnpm workspaces](https://pnpm.io/workspaces) and [Turborepo](https://turbo.build/).
 
 ## Packages
 
-- **`@chess-fw/core`**: The central logic, game tree, event bus, and headless board API. [Read the Core Documentation](./packages/core/README.md).
+- **`@chess-fw/core`**: rules, immutable game state with a store contract, move tree, PGN, clocks and the play, analysis, puzzle and editor modes. [Read the Core Documentation](./packages/core/README.md).
 
 *(More packages, such as CLI or UI adapters, can be added here in the future).*
 

@@ -37,3 +37,10 @@ Thumbs.db
 
 # Drizzle local meta
 drizzle/meta
+# Next.js
+.next
+next-env.d.ts
+*.tsbuildinfo
+
+# Stockfish: lo copia apps/web/scripts/copy-engine.mjs
+apps/web/public/engine

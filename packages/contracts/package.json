@@ -1,26 +1,20 @@
 {
-  "name": "@chess-fw/contracts",
-  "version": "1.0.0",
+  "name": "@chess/contracts",
   "private": true,
+  "description": "Messages between the site and the realtime service, validated with zod on both ends, and the signed entry ticket.",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
+    ".": "./src/index.ts",
+    "./ticket": "./src/ticket.ts"
   },
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean",
-    "dev": "tsup src/index.ts --format esm --dts --watch"
+    "check-types": "tsc --noEmit",
+    "test": "node --test src/*.test.ts"
   },
   "dependencies": {
-    "@chess-fw/core": "workspace:*",
-    "@chess-fw/db": "workspace:*"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "tsup": "^8.5.1",
-    "typescript": "^6.0.3"
+    "@types/node": "^26.1.0"
   }
 }

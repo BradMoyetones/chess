@@ -1,0 +1,55 @@
+---
+title: La v4, desde cero
+description: El core se reescribe alrededor de un store inmutable y llegan el tablero, los bindings de React y el cliente de motor. Con esto está hecho este sitio.
+date: 2026-12-13
+icon: sparkles
+tint: "#779556"
+tags: [core, board, react, engine]
+highlights:
+  - icon: zap
+    title: Un store para todo
+    text: subscribe y getSnapshot sirven a React, Svelte, vanilla y Node, sin adaptadores.
+    to: un-store-para-todo
+  - icon: cursor
+    title: Un tablero que se siente bien
+    text: Agarre al pulsar, soltar sin animación, flechas al soltar e insignias de fin de partida.
+    to: un-tablero-que-se-siente-bien
+  - icon: chart
+    title: Stockfish en tu app
+    text: Un cliente UCI con cola y MultiPV, para el navegador o para Node.
+    to: stockfish-en-tu-app
+changes:
+  new:
+    - "@chess-fw/core: partida, análisis con variantes, puzzles en formato de Lichess y editor, sobre un mismo store."
+    - "@chess-fw/core: PGN completo, ida y vuelta (cabeceras, FEN, variantes, comentarios, NAGs, [%clk], [%eval], [%cal], [%csl])."
+    - "@chess-fw/board: primer lanzamiento; tablero para el DOM con premoves, flechas, coronación y teclado."
+    - "@chess-fw/react: useGame, useStore, <Board> y <Clock>."
+    - "@chess-fw/engine: cliente UCI con cola, MultiPV, timeouts y transportes worker y Node."
+  improved:
+    - Relojes sin tic, con un único temporizador para la bandera.
+    - Los puzzles esperan advance() para la jugada del rival y guardan la equivocada hasta retry().
+  fixed:
+    - Una partida desde una posición con negras al turno se lee y se escribe bien en PGN.
+    - En un puzzle vale cualquier mate, no solo el de la solución.
+---
+
+## Un store para todo
+
+Cada modo es un store inmutable: `getSnapshot()` da la foto lista para pintar y `subscribe()` avisa de cada cambio.
+Encaja con `useSyncExternalStore` en React y con los stores de Svelte tal cual, y en Node valida partidas en un servidor.
+
+## Un tablero que se siente bien
+
+`@chess-fw/board` copia cómo se siente chess.com: la pieza se centra al pulsarla, soltarla es instantáneo, solo se
+animan las jugadas con clic y las flechas aparecen al soltar. Al terminar la partida, las insignias tiñen la casilla de
+cada rey y quedan en su esquina.
+
+## Stockfish en tu app
+
+`@chess-fw/engine` habla UCI con cualquier motor: en el navegador con un worker, en Node con un proceso. Las búsquedas
+van en cola y las evaluaciones son siempre desde blancas.
+
+## De la v3 a la v4
+
+Las clases de la v3 (`ChessApp`, `ChessEngine`, `EventBus`, `StockfishAdapter`…) y los tipos reexportados de chess.js ya
+no existen: todo pasa por `createGame`, `createAnalysis`, `createPuzzle` y `createEditor`.

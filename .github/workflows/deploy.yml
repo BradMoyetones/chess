@@ -1,0 +1,71 @@
+# Redespliega en Coolify cuando el CI de main termina en verde (o a mano desde Actions → Deploy → Run workflow), como
+# Koma. Coolify trae el commit, construye compose.prod.yaml (web + realtime) y cambia de contenedores; este job espera
+# el resultado y hace una prueba de humo contra producción.
+# Secretos del repo (sin ambientes de GitHub): COOLIFY_URL, COOLIFY_APP_UUID (la app «chess» en Coolify), COOLIFY_TOKEN
+# (token de API con permisos "deploy" y "read").
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Pedir el deploy a Coolify y esperar el resultado
+        env:
+          URL: ${{ secrets.COOLIFY_URL }}
+          UUID: ${{ secrets.COOLIFY_APP_UUID }}
+          TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          for v in URL UUID TOKEN; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto COOLIFY_$v"; exit 1; fi
+          done
+          api() { curl --fail-with-body -sS -H "Authorization: Bearer $TOKEN" "$@"; }
+          res=$(api -X POST "$URL/api/v1/deploy?uuid=$UUID&force=false")
+          echo "$res"
+          id=$(echo "$res" | jq -r '.deployments[0].deployment_uuid')
+          [ -n "$id" ] && [ "$id" != null ] || { echo "::error::Coolify no devolvió un deploy"; exit 1; }
+          for _ in $(seq 1 90); do
+            status=$(api "$URL/api/v1/deployments/$id" | jq -r '.status')
+            echo "estado: $status"
+            case "$status" in
+              finished) echo "Desplegado: https://chess.cratercore.com"; exit 0 ;;
+              failed|cancelled*) echo "::error::El deploy $id terminó en '$status'. Revisa los logs en Coolify."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::El deploy $id no terminó en 15 minutos"; exit 1
+
+      - name: Prueba de humo
+        env:
+          SITE: https://chess.cratercore.com
+        run: |
+          set -uo pipefail
+          fails=0
+          check() {
+            name=$1; want=$2; shift 2
+            for _ in $(seq 1 6); do
+              got=$(curl -s -o /dev/null -w '%{http_code} %{content_type}%{redirect_url}' --max-time 20 "$@")
+              [[ $got == $want ]] && { echo "✓ $name ($got)"; return; }
+              sleep 10
+            done
+            echo "::error::$name: se esperaba '$want' y llegó '$got'"; fails=$((fails + 1))
+          }
+          check "/login responde" "200 text/html*" "$SITE/login"
+          check "/docs responde" "200 text/html*" "$SITE/docs"
+          check "/welcome redirige al dominio (no a localhost)" "30[37] $SITE/*" "$SITE/welcome"
+          check "el motor se sirve" "200 *javascript*" "$SITE/engine/stockfish-19-lite-single.js"
+          check "/ws llega a realtime (426 sin WebSocket)" "426 *" "$SITE/ws"
+          exit $fails

@@ -1,0 +1,31 @@
+---
+title: "@chess-fw/engine"
+description: Un cliente UCI con cola para Stockfish u otro motor, en el navegador o en Node.
+order: 5
+---
+
+## Uso
+
+```ts
+import { createEngine } from '@chess-fw/engine'
+import { workerTransport } from '@chess-fw/engine/worker' // navegador
+// import { nodeTransport } from '@chess-fw/engine/node'  // Node: nodeTransport('stockfish')
+
+const engine = createEngine(workerTransport('/engine/stockfish.js'), { options: { Hash: 32 } })
+const { bestmove, lines } = await engine.search({
+  fen,
+  depth: 18,
+  multiPv: 3,
+  onInfo: (lines) => drawArrows(lines), // al momento, la mejor línea primero
+})
+```
+
+No trae motor: tú pones el worker o el binario (este sitio usa Stockfish 19 lite en un worker).
+
+## Detalles
+
+- Las búsquedas van en cola: cada una corre sola y termina con su propio `bestmove`.
+- Las evaluaciones son desde blancas (`{ cp }` o `{ mate }`), como en todo @chess-fw.
+- `stop()` termina la búsqueda en curso con lo que tenga; `timeout` la limita; un motor que deja de responder o muere
+  rechaza con `EngineError`.
+- `setOptions({ 'Skill Level': 5 })` entre búsquedas ajusta la fuerza de un bot.

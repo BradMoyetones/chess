@@ -1,0 +1,19 @@
+import { site } from "@/config/site";
+import { getUser } from "@/features/auth/session";
+import { handleProblem } from "@/features/handles/handles";
+import { claimHandle, getProfile } from "@/features/profile/profiles";
+
+// Como en Koma: destino del registro (callbackURL de Crater ID). Reclama el handle elegido en /signup y abre /play.
+// Si alguien lo tomó en el medio, vuelve a /signup a elegir otro.
+export async function GET(req: Request) {
+  // Sobre site.url y no req.url: en el contenedor standalone req.url trae el host interno
+  const to = (path: string) => Response.redirect(new URL(path, site.url), 303);
+  const user = await getUser();
+  if (!user) return to("/login?next=%2Fplay");
+  if (await getProfile(user.id)) return to("/play");
+
+  const handle = new URL(req.url).searchParams.get("handle") ?? "";
+  if (handleProblem(handle)) return to("/signup");
+  if ((await claimHandle(user.id, handle)) === "taken") return to(`/signup?taken=${encodeURIComponent(handle)}`);
+  return to("/play");
+}

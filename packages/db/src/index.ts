@@ -1,8 +1,6 @@
-// Schemas
-export * from './schema/index';
+// Cliente de Postgres. El pool no se conecta hasta la primera consulta, así que el build no necesita base de datos.
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "./schema.ts";
 
-// Relations
-export * from './relations';
-
-// Types
-export * from './types';
+export const db = drizzle(process.env.DATABASE_URL!, { schema });
+export * from "./schema.ts";

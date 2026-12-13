@@ -1,27 +1,22 @@
 {
-  "name": "@chess-fw/db",
-  "version": "1.0.0",
+  "name": "@chess/db",
   "private": true,
+  "description": "Postgres schema and client shared by the site and, later, the realtime service.",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
+    ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean",
-    "dev": "tsup src/index.ts --format esm --dts --watch",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "node --test scripts/*.test.ts",
+    "puzzles:import": "node --env-file=../../apps/web/.env.local scripts/import-puzzles.ts"
   },
-  "peerDependencies": {
-    "drizzle-orm": ">=0.44.0"
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "drizzle-orm": "^0.45.2",
-    "tsup": "^8.5.1",
-    "typescript": "^6.0.3"
+    "@types/node": "^26.1.0",
+    "@types/pg": "^8.23.1"
   }
 }

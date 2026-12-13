@@ -1,0 +1,39 @@
+---
+title: Introducción
+description: "@chess-fw es el framework de ajedrez con el que está hecho este sitio: reglas, partidas, análisis, puzzles, tablero y motor."
+order: 1
+---
+
+Un solo contrato de store sirve a vanilla, React, Svelte y Node. Código abierto (MIT) en
+[GitHub](https://github.com/BradMoyetones/chess).
+
+## Instalar
+
+```sh
+pnpm add @chess-fw/core @chess-fw/board        # vanilla
+pnpm add @chess-fw/core @chess-fw/react        # React (incluye el tablero)
+pnpm add @chess-fw/engine                      # Stockfish u otro motor UCI
+```
+
+## Los paquetes
+
+| Paquete | Qué hace |
+| --- | --- |
+| [`@chess-fw/core`](/docs/core) | Reglas, partida, análisis con variantes, puzzles (formato de Lichess), editor, PGN completo y relojes. Sin DOM ni Node: corre en cualquier lado. |
+| [`@chess-fw/board`](/docs/board) | El tablero para el DOM sin framework: arrastrar o hacer clic, premoves, flechas, insignias de fin de partida y temas como datos. |
+| [`@chess-fw/react`](/docs/react) | `useGame`, `useStore`, `<Board>` y `<Clock>`. |
+| [`@chess-fw/engine`](/docs/engine) | Cliente UCI con cola, MultiPV y transportes para worker (navegador) y proceso (Node). |
+
+## El contrato
+
+Cada modo (`createGame`, `createAnalysis`, `createPuzzle`, `createEditor`) es un store inmutable con `subscribe` y
+`getSnapshot`, más eventos para lo puntual (sonidos, animaciones, sockets). Encaja con `useSyncExternalStore` de React y
+con los stores de Svelte sin adaptadores.
+
+```ts
+const game = createGame()
+game.subscribe((snapshot) => render(snapshot)) // llama al momento y tras cada cambio; devuelve cómo dejar de escuchar
+game.on('move', ({ move, sound }) => play(sound))
+```
+
+Las versiones y lo que trae cada una están en [Lanzamientos](/changelog).
