@@ -3,6 +3,7 @@
 // todos los conectados y queda en un registro para reponer a quien vuelve. Un cliente solo pide; nunca decide.
 import { createGame, lineTo, remaining, type Color, type Ended } from "@chess-fw/core";
 import type { ClientMessage, GameState, ServerMessage } from "@chess/contracts";
+import { compensate, initialLag, type LagState } from "./lag.ts";
 import type { GameRecord, GameStore, Ratings, Termination } from "./store.ts";
 
 export interface Conn {
@@ -24,8 +25,17 @@ export interface Live {
   dispose(): void;
 }
 
-export function createLive(record: GameRecord, deps: { store: GameStore; now: () => number; onLog?: (error: unknown) => void }): Live {
+export interface Timing {
+  /** Tiempo para la primera jugada de cada uno; si no llega, la partida se aborta (como lichess) */
+  readonly firstMoveMs: number;
+  /** Tiempo desconectado tras el que se pierde por abandono */
+  readonly abandonMs: number;
+}
+export const DEFAULT_TIMING: Timing = { firstMoveMs: 30_000, abandonMs: 60_000 };
+
+export function createLive(record: GameRecord, deps: { store: GameStore; now: () => number; timing?: Timing; onLog?: (error: unknown) => void }): Live {
   const { store, now } = deps;
+  const timing = deps.timing ?? DEFAULT_TIMING;
   const log = deps.onLog ?? ((e) => console.error("[realtime]", e));
   const game = createGame({ clock: { initial: record.timeControl.base * 1000, increment: record.timeControl.increment * 1000 }, now });
   for (const uci of record.moves) game.move(uci); // retomar tras un reinicio (el reloj se repone en 4.4)
@@ -36,6 +46,18 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
   let rematchOffer: Color | null = null;
   let ratings: Ratings | null = null;
   let rematching = false;
+  const lag: Record<Color, LagState> = { white: initialLag(), black: initialLag() };
+  const timers = { first: undefined as ReturnType<typeof setTimeout> | undefined, white: undefined as ReturnType<typeof setTimeout> | undefined, black: undefined as ReturnType<typeof setTimeout> | undefined };
+  const playedPlies = () => { const s = game.getSnapshot(); return s.live.ply - lineTo(s.tree, "")[0]!.ply; };
+  const playing = () => game.getSnapshot().status.kind === "playing";
+
+  // Primera jugada de cada uno: si no llega a tiempo, se aborta (no cuenta para el rating)
+  const armFirstMove = () => {
+    clearTimeout(timers.first);
+    const ply = playedPlies();
+    if (ply < 2 && playing()) timers.first = setTimeout(() => playing() && playedPlies() === ply && game.abort(), timing.firstMoveMs);
+  };
+  armFirstMove();
 
   const emit = (message: Unversioned<ServerMessage>) => {
     const event = { ...message, v: events.length + 1 } as Event;
@@ -51,6 +73,7 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
   // Todo final pasa por aquí (mate, ahogado, tiempo, abandono, tablas…): el core lo decide y lo avisa una sola vez
   game.on("end", (end: Ended) => {
     drawOffer = null;
+    for (const t of Object.values(timers)) clearTimeout(t);
     const termination = (end.termination === "other" ? "abort" : end.termination) as Termination;
     // Tras el evento de la jugada que lo causó, que el core emite justo antes
     queueMicrotask(async () => {
@@ -92,6 +115,7 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
       const color = colorOf(conn);
       const wasOnline = color && [...conns.values()].includes(color);
       conns.set(conn, color);
+      if (color) clearTimeout(timers[color]); // volvió a tiempo
       // Ponerse al día: solo lo que falta si el registro lo tiene; si no (otro proceso, otro arranque), el estado entero
       if (since !== undefined && since > 0 && since <= events.length) for (const e of events.slice(since)) conn.send(e);
       else conn.send({ type: "state", v: events.length || 1, game: state(), you: color });
@@ -101,7 +125,15 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
     leave(conn) {
       const color = conns.get(conn);
       conns.delete(conn);
-      if (color && ![...conns.values()].includes(color)) emit({ type: "presence", color, online: false });
+      if (color && ![...conns.values()].includes(color)) {
+        emit({ type: "presence", color, online: false });
+        // Si no vuelve, pierde por abandono (o se aborta si aún no se había jugado)
+        if (playing()) timers[color] = setTimeout(() => {
+          if (!playing() || [...conns.values()].includes(color)) return;
+          if (playedPlies() < 2) game.abort();
+          else game.end(color === "white" ? "0-1" : "1-0", "abandon");
+        }, timing.abandonMs);
+      }
     },
 
     async handle(conn, message) {
@@ -139,6 +171,12 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
           const result = game.move(message.uci);
           if (!result.ok) return error(conn, "illegal", "Jugada no válida.");
           if (drawOffer === other(color)) drawOffer = null; // jugar es rechazar la oferta del rival
+          // Lag: se devuelve al reloj de quien jugó lo que tardó en llegar, dentro de su cuota
+          const { comp, next } = compensate(lag[color], message.lag ?? 0);
+          lag[color] = next;
+          const c = game.getSnapshot().clock;
+          if (comp > 0 && c && game.getSnapshot().status.kind === "playing") game.setClock({ ...c, [color]: c[color] + comp });
+          armFirstMove();
           const after = game.getSnapshot();
           emit({ type: "move", uci: result.move.uci, san: result.move.san, clock: clockNow(), running: after.clock?.running ?? null });
           store.saveMove(record.id, result.move.uci, clockNow()).catch(log);
@@ -164,6 +202,7 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
     },
 
     dispose() {
+      for (const t of Object.values(timers)) clearTimeout(t);
       game.dispose();
     },
   };

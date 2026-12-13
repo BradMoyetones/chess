@@ -3,7 +3,7 @@
 import { parseClient } from "@chess/contracts";
 import { verifyTicket } from "@chess/contracts/ticket";
 import { WebSocketServer, type WebSocket } from "ws";
-import { createLive, type Conn, type Live } from "./live.ts";
+import { createLive, type Conn, type Live, type Timing } from "./live.ts";
 import type { GameStore } from "./store.ts";
 
 export interface RealtimeOptions {
@@ -11,16 +11,17 @@ export interface RealtimeOptions {
   readonly secret: string;
   readonly store: GameStore;
   readonly now?: () => number;
+  readonly timing?: Timing;
 }
 
-export function createRealtimeServer({ port, secret, store, now = Date.now }: RealtimeOptions) {
+export function createRealtimeServer({ port, secret, store, now = Date.now, timing }: RealtimeOptions) {
   const wss = new WebSocketServer({ port, maxPayload: 4 * 1024 });
   // Una sola carga por partida aunque entren dos a la vez
   const games = new Map<string, Promise<Live | null>>();
   const liveOf = (id: string) => {
     let live = games.get(id);
     if (!live) {
-      live = store.load(id).then((record) => (record ? createLive(record, { store, now }) : null));
+      live = store.load(id).then((record) => (record ? createLive(record, { store, now, ...(timing ? { timing } : {}) }) : null));
       games.set(id, live);
       void live.then((l) => !l && games.delete(id));
     }

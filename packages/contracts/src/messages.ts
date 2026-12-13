@@ -35,8 +35,9 @@ const color = z.enum(["white", "black"]);
 export const clientMessage = z.discriminatedUnion("type", [
   /** Entrar a una partida (jugando o mirando); `since` = último evento visto, para ponerse al día */
   z.object({ type: z.literal("hello"), game: gameId, since: z.number().int().min(0).optional() }),
-  /** `ply` = jugadas que había cuando se jugó: una jugada repetida o vieja se descarta */
-  z.object({ type: z.literal("move"), uci, ply: z.number().int().min(0) }),
+  /** `ply` = jugadas que había cuando se jugó: una jugada repetida o vieja se descarta. `lag` = lo que el cliente estima
+   *  que tarda en llegar (la mitad del ping), en ms: se le devuelve al reloj dentro de una cuota */
+  z.object({ type: z.literal("move"), uci, ply: z.number().int().min(0), lag: z.number().min(0).max(60_000).optional() }),
   z.object({ type: z.literal("resign") }),
   z.object({ type: z.literal("abort") }),
   z.object({ type: z.literal("draw"), action: z.enum(["offer", "accept", "decline"]) }),

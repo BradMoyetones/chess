@@ -165,3 +165,60 @@ test("al volver con `since` llega solo lo que faltaba", async () => {
   await w.until((m) => m.type === "move" && m.uci === "d7d5");
   w.close(); b2.close();
 });
+
+// Con tiempos cortos para no esperar 30 s ni 60 s
+const quick = memoryStore([record("Idle0000"), record("Gone0000"), record("Lagg0000")]);
+const fast = createRealtimeServer({ port: 0, secret: SECRET, store: quick, timing: { firstMoveMs: 150, abandonMs: 200 } });
+after(() => fast.close());
+const connectFast = async (user: { id: string; name: string }) => {
+  const ws = new WebSocket(`ws://localhost:${fast.port()}/?ticket=${encodeURIComponent(signTicket({ sub: user.id, name: user.name }, SECRET))}`);
+  const seen: ServerMessage[] = [];
+  ws.on("message", (d) => seen.push(parseServer(String(d))!));
+  await new Promise((r) => ws.once("open", r));
+  const until = async (pred: (m: ServerMessage) => boolean, ms = 2000) => {
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await new Promise((r) => setTimeout(r, 10))) { const m = seen.find(pred); if (m) return m; }
+    throw new Error(`no llegó; visto: ${JSON.stringify(seen.map((m) => m.type))}`);
+  };
+  return { ws, seen, send: (m: object) => ws.send(JSON.stringify(m)), until };
+};
+
+test("si nadie hace su primera jugada a tiempo, la partida se aborta", async () => {
+  const w = await connectFast(ana), b = await connectFast(bea);
+  w.send({ type: "hello", game: "Idle0000" });
+  b.send({ type: "hello", game: "Idle0000" });
+  const end = await w.until((m) => m.type === "end");
+  assert.equal(end.type === "end" && end.termination, "abort");
+  w.ws.close(); b.ws.close();
+});
+
+test("quien se desconecta y no vuelve pierde por abandono", async () => {
+  const w = await connectFast(ana), b = await connectFast(bea);
+  w.send({ type: "hello", game: "Gone0000" });
+  b.send({ type: "hello", game: "Gone0000" });
+  await b.until((m) => m.type === "state");
+  w.send({ type: "move", uci: "e2e4", ply: 0 });
+  await b.until((m) => m.type === "move");
+  b.send({ type: "move", uci: "e7e5", ply: 1 });
+  await w.until((m) => m.type === "move" && m.uci === "e7e5");
+  b.ws.close();
+  await w.until((m) => m.type === "presence" && !m.online);
+  const end = await w.until((m) => m.type === "end");
+  assert.deepEqual(end.type === "end" && [end.result, end.termination], ["1-0", "abandon"]);
+  w.ws.close();
+});
+
+test("el lag reportado vuelve al reloj de quien juega, dentro de su cuota", async () => {
+  const w = await connectFast(ana), b = await connectFast(bea);
+  w.send({ type: "hello", game: "Lagg0000" });
+  b.send({ type: "hello", game: "Lagg0000" });
+  await b.until((m) => m.type === "state");
+  w.send({ type: "move", uci: "e2e4", ply: 0 });
+  await b.until((m) => m.type === "move");
+  b.send({ type: "move", uci: "e7e5", ply: 1 }); // desde aquí corre el reloj de blancas
+  await w.until((m) => m.type === "move" && m.uci === "e7e5");
+  w.send({ type: "move", uci: "g1f3", ply: 2, lag: 300 });
+  const moved = await b.until((m) => m.type === "move" && m.uci === "g1f3");
+  // Sin compensación quedaría por debajo de 180 000 ms; con 300 ms devueltos, por encima
+  assert.ok(moved.type === "move" && moved.clock.white > 180_000, JSON.stringify(moved));
+  w.ws.close(); b.ws.close();
+});
