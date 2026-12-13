@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.ts";
 
 export * from "./auth-schema.ts";
@@ -16,8 +16,8 @@ export const userProfile = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     handle: text("handle").notNull(),
     /** Ids del catálogo de temas de la web; null = el de por defecto */
-    pieceSet: text("piece_set"),
-    boardTheme: text("board_theme"),
+    /** Ajustes de quien juega (piezas, tablero, coordenadas…): los valida apps/web, así un ajuste nuevo no pide migración */
+    preferences: jsonb("preferences").$type<Record<string, unknown>>().default({}).notNull(),
     puzzleRating: integer("puzzle_rating").default(1500).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },

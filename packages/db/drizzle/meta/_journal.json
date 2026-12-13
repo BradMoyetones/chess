@@ -15,6 +15,20 @@
       "when": 1797123776086,
       "tag": "0001_silly_thundra",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797129282042,
+      "tag": "0002_daily_silver_centurion",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797129289592,
+      "tag": "0003_hesitant_glorian",
+      "breakpoints": true
     }
   ]
 }
