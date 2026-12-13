@@ -1,5 +1,12 @@
 # @chess-fw/engine
 
+## 4.0.1
+
+### Patch Changes
+
+-   Updated dependencies [76e076e]
+    -   @chess-fw/core@4.0.1
+
 ## 4.0.0
 
 ### Minor Changes

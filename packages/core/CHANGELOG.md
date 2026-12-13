@@ -1,5 +1,11 @@
 # @chess-fw/core
 
+## 4.0.1
+
+### Patch Changes
+
+-   76e076e: Same code as 4.0.0, published from CI with provenance: `@chess-fw/core@4.0.0` never became available on npm.
+
 ## 4.0.0
 
 ### Major Changes
