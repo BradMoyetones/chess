@@ -7,7 +7,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "node --test scripts/*.test.ts",
+    "puzzles:import": "node --env-file=../../apps/web/.env.local scripts/import-puzzles.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
