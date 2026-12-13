@@ -21,8 +21,12 @@ const ICONS = {
   mate: svg(`<g transform="translate(9 9) scale(0.6) rotate(-90) translate(-12 -12)">${KING}</g>`),
   draw: svg('<text x="9" y="13.2" font-size="11" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">½</text>'),
   flag: fit24('<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2 0 3.67-.8a1 1 0 0 1 1.4.9v9.8a1 1 0 0 1-.4.8 6 6 0 0 1-4 1.3c-2.33 0-4.33-2-7.33-2a6 6 0 0 0-3 .8V22z"/>'),
+  miss: fit24('<path d="M7 7l10 10M17 7 7 17" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>'),
   clock: fit24('<circle cx="12" cy="12" r="9" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M12 7v5l3 2" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>'),
 };
+
+/** La ✗ roja de una jugada equivocada en un puzzle, en la casilla a la que fue */
+export const missBadge = (square: Square): Badge => ({ square, color: RED, icon: ICONS.miss });
 
 const kingOf = (pieces: ReadonlyMap<Square, Piece>, color: Color) => [...pieces].find(([, p]) => p.role === "k" && p.color === color)?.[0];
 

@@ -62,8 +62,11 @@ describe('puzzle', () => {
     expect(p.advance()).toBe(false)
     expect(p.hint()).toEqual({ from: 'e7', to: 'e5' })
     expect(p.move('d7d5')).toEqual({ ok: false, reason: 'wrong' })
-    expect(p.getSnapshot()).toMatchObject({ failed: true, status: 'playing' })
-    expect(p.getSnapshot().viewed.san).toBe('e4') // the wrong move is not on the board
+    expect(p.getSnapshot()).toMatchObject({ failed: true, status: 'playing', mistake: { san: 'd5' } })
+    expect(p.getSnapshot().viewed.san).toBe('d5') // the wrong move stays on the board, outside the line…
+    expect(p.move('e5').ok).toBe(false) // …and blocks moves until retry()
+    p.retry()
+    expect(p.getSnapshot()).toMatchObject({ mistake: null, viewed: { san: 'e4' } })
     p.move('e5')
     expect(p.getSnapshot()).toMatchObject({ pending: true, viewed: { san: 'e5' } })
     p.advance()

@@ -7,8 +7,10 @@ import { useGame, useStore } from "@chess-fw/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Lightbulb, Puzzle as PuzzleIcon } from "lucide-react";
+import { Lightbulb, Puzzle as PuzzleIcon, RotateCcw } from "lucide-react";
 import { ChessBoard } from "@/features/board/chess-board";
+import { missBadge } from "@/features/board/end-badges";
+import { formatSan } from "@/features/board/san";
 import { NavControls } from "@/features/board/nav-controls";
 import { usePreferences } from "@/features/preferences/provider";
 import { playSound } from "@/features/sound/sounds";
@@ -33,7 +35,7 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
   const pending = useStore(puzzle, (s) => s.pending);
   const sound = prefs.sound ? prefs.soundSet : null;
   const started = useStore(puzzle, (s) => s.livePath !== "");
-  const [wrong, setWrong] = useState(false);
+  const mistake = useStore(puzzle, (s) => s.mistake);
   const [hint, setHint] = useState<Shape[]>([]);
   const [rating, setRating] = useState({ value: initialRating, delta: 0 });
   const [helped, setHelped] = useState(false);
@@ -47,8 +49,8 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
 
   useEffect(() => {
     const offs = [
-      puzzle.on("fail", () => { setWrong(true); setHint([]); record(false); if (sound) playSound(sound, "illegal"); }),
-      puzzle.on("move", ({ solver }) => { if (solver) { setWrong(false); setHint([]); } }),
+      puzzle.on("fail", () => { setHint([]); record(false); if (sound) playSound(sound, "illegal"); }),
+      puzzle.on("move", ({ solver }) => { if (solver) setHint([]); }),
       puzzle.on("solved", ({ failed }) => record(!failed)),
     ];
     return () => offs.forEach((off) => off());
@@ -68,13 +70,23 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
     record(false);
   };
   const solved = status === "solved";
-  const title = solved ? (failed || helped ? "Resuelto, con ayuda" : "¡Resuelto!") : wrong ? "Esa no es" : `Juegan ${color === "white" ? "blancas" : "negras"}`;
-  const sub = solved ? `Puzzle de ${data.rating}.` : wrong ? "Prueba otra jugada." : !started ? "Mira la jugada del rival." : "Encuentra la mejor jugada.";
+  const title = solved ? (failed || helped ? "Resuelto, con ayuda" : "¡Resuelto!") : mistake ? `${formatSan(mistake.san, prefs.notation)} no es correcto` : `Juegan ${color === "white" ? "blancas" : "negras"}`;
+  const sub = solved ? `Puzzle de ${data.rating}.` : mistake ? "Olvídate de ese error y vuelve a intentarlo." : !started ? "Mira la jugada del rival." : "Encuentra la mejor jugada.";
 
   return (
     <GameLayout
       outside={prefs.coordinates === "outside"}
-      board={<ChessBoard store={puzzle} orientation={prefs.whiteOnBottom ? "white" : color} shapes={hint} />}
+      board={
+        <ChessBoard
+          store={puzzle}
+          orientation={prefs.whiteOnBottom ? "white" : color}
+          shapes={hint}
+          // Como chess.com: la jugada equivocada se queda, en rojo salmón y con una ✗, hasta «Reintentar»
+          showLastMove={!mistake}
+          marks={mistake ? [mistake.from, mistake.to].map((square) => ({ square, color: "rgb(255 119 105 / 0.5)" })) : []}
+          badges={mistake ? [missBadge(mistake.to)] : []}
+        />
+      }
       panel={
         <Panel
           icon={PuzzleIcon}
@@ -82,7 +94,9 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
           footer={
             <>
               <NavControls onNavigate={(to) => puzzle.navigate(to)} />
-              {solved ? (
+              {mistake ? (
+                <button type="button" className={btn.danger} onClick={() => puzzle.retry()}><RotateCcw className="size-5" aria-hidden /> Reintentar</button>
+              ) : solved ? (
                 <button type="button" className={btn.big} onClick={() => router.refresh()}>Siguiente</button>
               ) : (
                 <button type="button" className={btn.big} disabled={pending} onClick={showHint}><Lightbulb className="size-5" aria-hidden /> Pista</button>
@@ -95,7 +109,7 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
           }
         >
           <div role="status" className="flex items-center gap-3 border-b border-(--border) p-4">
-            <span aria-hidden className={`size-9 shrink-0 rounded-lg ring-1 ring-black/10 dark:ring-white/15 ${color === "white" ? "bg-white" : "bg-neutral-900"} ${solved ? "bg-emerald-500!" : wrong ? "bg-destructive!" : ""}`} />
+            <span aria-hidden className={`size-9 shrink-0 rounded-lg ring-1 ring-black/10 dark:ring-white/15 ${color === "white" ? "bg-white" : "bg-neutral-900"} ${solved ? "bg-emerald-500!" : mistake ? "bg-destructive!" : ""}`} />
             <div>
               <p className="text-lg leading-tight font-extrabold tracking-[-0.02em]">{title}</p>
               <p className="text-sm text-muted-foreground">{sub}</p>

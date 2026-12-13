@@ -27,13 +27,15 @@ export interface PuzzleSnapshot {
   readonly pending: boolean
   /** True once any wrong move was tried. */
   readonly failed: boolean
+  /** A wrong move left on the board (as chess.com does) until retry(); nothing can be played meanwhile. */
+  readonly mistake: PlayedMove | null
   /** Solver moves done and needed. */
   readonly progress: { readonly done: number; readonly total: number }
 }
 
 export interface PuzzleEvents {
   move: { readonly move: PlayedMove; readonly path: Path; readonly solver: boolean }
-  /** A wrong move. It is not played. */
+  /** A wrong move. It shows on the board as `mistake` but is not part of the line. */
   fail: { readonly move: PlayedMove }
   solved: { readonly failed: boolean }
 }
@@ -43,6 +45,8 @@ export interface Puzzle extends Readable<PuzzleSnapshot>, Emitter<PuzzleEvents> 
   advance(): boolean
   /** Tries a solver move from the live position. A correct one leaves the opponent's reply pending. */
   move(input: MoveInput | string): MoveResult
+  /** Takes back the wrong move on the board. */
+  retry(): void
   /** Shows an earlier (or the live) position of the line. */
   navigate(target: NavigateTarget): void
   /** The expected next move, or null while the opponent's move is pending. */
@@ -77,6 +81,7 @@ export function createPuzzle({ fen, moves }: PuzzleOptions): Puzzle {
     status: 'playing',
     pending: true,
     failed: false,
+    mistake: null,
     progress: { done: 0, total },
   })
   const get = store.getSnapshot
@@ -104,12 +109,14 @@ export function createPuzzle({ fen, moves }: PuzzleOptions): Puzzle {
     move(input) {
       const s = get()
       if (s.status === 'solved') return { ok: false, reason: 'game-over' }
-      if (s.pending) return { ok: false, reason: 'illegal' }
+      if (s.pending || s.mistake) return { ok: false, reason: 'illegal' }
       const played = applyMove(nodeAt(s.tree, s.livePath)!.fen, input)
       if (typeof played === 'string') return { ok: false, reason: played }
       const mates = played.san.endsWith('#')
       if (played.uci !== moves[nextIndex(s)] && !mates) {
-        store.commit({ ...s, failed: true }, [['fail', { move: played }]])
+        const live = nodeAt(s.tree, s.livePath)!
+        const shown: TreeNode = { id: idOf(played.uci), ply: live.ply + 1, fen: played.fen, san: played.san, uci: played.uci, children: [] }
+        store.commit({ ...s, failed: true, mistake: played, path: s.livePath, viewed: viewOf(shown) }, [['fail', { move: played }]])
         return { ok: false, reason: 'wrong' }
       }
       const [tree, livePath] = append(s.tree, s.livePath, played)
@@ -124,8 +131,14 @@ export function createPuzzle({ fen, moves }: PuzzleOptions): Puzzle {
       return { ok: true, move: played, path: livePath }
     },
 
+    retry() {
+      const s = get()
+      if (s.mistake) store.commit({ ...s, mistake: null, path: s.livePath, viewed: at(s.tree, s.livePath) }, [])
+    },
+
     navigate(target) {
       const s = get()
+      if (s.mistake) return
       const path =
         target === 'first' ? '' : target === 'last' ? s.livePath : target === 'prev' ? parentPath(s.path) : target === 'next' ? s.path + (nodeAt(s.tree, s.path)?.children[0]?.id ?? '') : target
       if (path === s.path || !s.livePath.startsWith(path) || !nodeAt(s.tree, path)) return

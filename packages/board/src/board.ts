@@ -56,6 +56,8 @@ export interface BoardOptions {
   readonly onSquareClick?: (square: Square) => void
   /** End-of-game markers. A new one animates in; one already shown stays put. */
   readonly badges?: readonly Badge[]
+  /** Squares tinted in their own color under the pieces, such as a wrong puzzle move. */
+  readonly marks?: readonly { readonly square: Square; readonly color: string }[]
 }
 
 export interface Board {
@@ -93,6 +95,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     showLastMove: true,
     autoQueen: false,
     badges: [],
+    marks: [],
     promotionRoles: ['q', 'n', 'r', 'b'],
     describe: defaultDescribe,
     ...initial,
@@ -238,6 +241,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     const mark = (sq: Square, style: string) => parts.push(`<div style="position:absolute;${box(sq)};${style}"></div>`)
     const last = o.lastMove && o.showLastMove ? [o.lastMove.from, o.lastMove.to] : []
     for (const sq of last) mark(sq, 'background:var(--cfw-lastMove)')
+    for (const m of o.marks) mark(m.square, `background:${m.color}`)
     for (const p of o.premoves) for (const sq of [p.from, p.to]) mark(sq, 'background:var(--cfw-premove)')
     if (o.check) mark(o.check, 'background:radial-gradient(ellipse at center,var(--cfw-check) 0%,transparent 70%)')
     // Selecting a square of the last move does not stack a second yellow on it
