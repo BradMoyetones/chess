@@ -1,5 +1,6 @@
 "use client";
-// Un puzzle: el rival ya jugó; encuentra la continuación. El primer error o el acierto se anotan una vez (con sesión) y
+// Un puzzle: se ve la posición, el rival juega (animado, tras una pausa) y te toca. Cada respuesta suya también llega
+// tras una pausa, nunca en el mismo instante que tu jugada. Se puede ir atrás y adelante para repasar. El primer error o el acierto se anotan una vez (con sesión) y
 // ajustan tu rating; pedir la pista cuenta como fallo. «Siguiente» pide otro al servidor.
 import { createPuzzle, type Shape } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
@@ -8,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Lightbulb, Puzzle as PuzzleIcon } from "lucide-react";
 import { ChessBoard } from "@/features/board/chess-board";
+import { NavControls } from "@/features/board/nav-controls";
 import { usePreferences } from "@/features/preferences/provider";
 import { Note } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
@@ -16,6 +18,10 @@ import { recordAttempt } from "./actions";
 
 export type PuzzleData = { id: string; fen: string; moves: string; rating: number };
 
+// Pausas antes de la jugada del rival: al empezar, para ver la posición; después de la tuya, para que no sea brusca
+const FIRST_MS = 700;
+const REPLY_MS = 450;
+
 export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: PuzzleData; rating: number; signedIn: boolean }) {
   const { prefs } = usePreferences();
   const router = useRouter();
@@ -23,6 +29,8 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
   const color = useStore(puzzle, (s) => s.color);
   const status = useStore(puzzle, (s) => s.status);
   const failed = useStore(puzzle, (s) => s.failed);
+  const pending = useStore(puzzle, (s) => s.pending);
+  const started = useStore(puzzle, (s) => s.livePath !== "");
   const [wrong, setWrong] = useState(false);
   const [hint, setHint] = useState<Shape[]>([]);
   const [rating, setRating] = useState({ value: initialRating, delta: 0 });
@@ -44,6 +52,12 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
     return () => offs.forEach((off) => off());
   }, [puzzle, record]);
 
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => puzzle.advance(), started ? REPLY_MS : FIRST_MS);
+    return () => clearTimeout(timer);
+  }, [puzzle, pending, started]);
+
   const showHint = () => {
     const m = puzzle.hint();
     if (!m) return;
@@ -53,7 +67,7 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
   };
   const solved = status === "solved";
   const title = solved ? (failed || helped ? "Resuelto, con ayuda" : "¡Resuelto!") : wrong ? "Esa no es" : `Juegan ${color === "white" ? "blancas" : "negras"}`;
-  const sub = solved ? `Puzzle de ${data.rating}.` : wrong ? "Prueba otra jugada." : "Encuentra la mejor jugada.";
+  const sub = solved ? `Puzzle de ${data.rating}.` : wrong ? "Prueba otra jugada." : !started ? "Mira la jugada del rival." : "Encuentra la mejor jugada.";
 
   return (
     <GameLayout
@@ -65,10 +79,11 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
           title="Puzzles"
           footer={
             <>
+              <NavControls onNavigate={(to) => puzzle.navigate(to)} />
               {solved ? (
                 <button type="button" className={btn.big} onClick={() => router.refresh()}>Siguiente</button>
               ) : (
-                <button type="button" className={btn.big} onClick={showHint}><Lightbulb className="size-5" aria-hidden /> Pista</button>
+                <button type="button" className={btn.big} disabled={pending} onClick={showHint}><Lightbulb className="size-5" aria-hidden /> Pista</button>
               )}
               <div className="flex gap-2">
                 {!solved && <button type="button" className={`${btn.ghost} flex-1`} onClick={() => router.refresh()}>Saltar</button>}

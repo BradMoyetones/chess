@@ -1,7 +1,8 @@
 import { viewOf, type PositionView } from './position'
 import { applyMove } from './rules'
 import { createStore, type Emitter, type Event, type Readable } from './store'
-import { addChild, createRoot, idOf, nodeAt, type Path, type TreeNode } from './tree'
+import type { NavigateTarget } from './game'
+import { addChild, createRoot, idOf, nodeAt, parentPath, type Path, type TreeNode } from './tree'
 import type { Color, MoveInput, MoveResult, PlayedMove } from './types'
 
 /** Lichess puzzle format: FEN before the opponent's move, then UCI moves starting with that move. */
@@ -13,11 +14,17 @@ export interface PuzzleOptions {
 export interface PuzzleSnapshot {
   readonly version: number
   readonly tree: TreeNode
+  /** The position on the board, which may be behind the live one while the solver looks back. */
   readonly path: Path
+  /** The latest position played. */
+  readonly livePath: Path
   readonly viewed: PositionView
   /** The side the solver plays. */
   readonly color: Color
   readonly status: 'playing' | 'solved'
+  /** The opponent's next move waits for advance(): at the start and after each correct solver move. The app picks
+   *  the pause, so the reply never lands at the same instant as the solver's move. */
+  readonly pending: boolean
   /** True once any wrong move was tried. */
   readonly failed: boolean
   /** Solver moves done and needed. */
@@ -32,9 +39,13 @@ export interface PuzzleEvents {
 }
 
 export interface Puzzle extends Readable<PuzzleSnapshot>, Emitter<PuzzleEvents> {
-  /** Tries a solver move. A correct one also plays the opponent's reply. */
+  /** Plays the pending opponent move. Returns false when none is pending. */
+  advance(): boolean
+  /** Tries a solver move from the live position. A correct one leaves the opponent's reply pending. */
   move(input: MoveInput | string): MoveResult
-  /** The expected next move. */
+  /** Shows an earlier (or the live) position of the line. */
+  navigate(target: NavigateTarget): void
+  /** The expected next move, or null while the opponent's move is pending. */
   hint(): MoveInput | null
   dispose(): void
 }
@@ -55,58 +66,75 @@ export function createPuzzle({ fen, moves }: PuzzleOptions): Puzzle {
     if (typeof m === 'string') throw new Error(`Puzzle move ${uci} is not legal`)
     return m
   }
-
-  const opening = play(fen, moves[0]!)
-  const [tree0, path0] = append(createRoot(fen), '', opening)
+  const first = play(fen, moves[0]!) // checked up front: a broken puzzle fails here, not mid-solve
+  const tree0 = createRoot(fen)
   const store = createStore<PuzzleSnapshot, PuzzleEvents>({
     tree: tree0,
-    path: path0,
-    viewed: viewOf(nodeAt(tree0, path0)!),
-    color: opening.color === 'white' ? 'black' : 'white',
+    path: '',
+    livePath: '',
+    viewed: viewOf(tree0),
+    color: first.color === 'white' ? 'black' : 'white',
     status: 'playing',
+    pending: true,
     failed: false,
     progress: { done: 0, total },
   })
   const get = store.getSnapshot
-  const nextIndex = (s: State) => 1 + s.progress.done * 2
+  // Moves 0, 2, 4… are the opponent's; 1, 3, 5… the solver's
+  const nextIndex = (s: State) => s.progress.done * 2 + (s.pending ? 0 : 1)
+  const at = (tree: TreeNode, path: Path) => viewOf(nodeAt(tree, path)!)
 
   return {
     getSnapshot: get,
     subscribe: store.subscribe,
     on: store.on,
 
+    advance() {
+      const s = get()
+      if (!s.pending) return false
+      const live = nodeAt(s.tree, s.livePath)!
+      const answer = play(live.fen, moves[nextIndex(s)]!)
+      const [tree, livePath] = append(s.tree, s.livePath, answer)
+      // The view follows the live line unless the solver is looking back
+      const path = s.path === s.livePath ? livePath : s.path
+      store.commit({ ...s, tree, livePath, path, viewed: at(tree, path), pending: false }, [['move', { move: answer, path: livePath, solver: false }]])
+      return true
+    },
+
     move(input) {
       const s = get()
       if (s.status === 'solved') return { ok: false, reason: 'game-over' }
-      const played = applyMove(s.viewed.fen, input)
+      if (s.pending) return { ok: false, reason: 'illegal' }
+      const played = applyMove(nodeAt(s.tree, s.livePath)!.fen, input)
       if (typeof played === 'string') return { ok: false, reason: played }
-      const expected = moves[nextIndex(s)]!
       const mates = played.san.endsWith('#')
-      if (played.uci !== expected && !mates) {
+      if (played.uci !== moves[nextIndex(s)] && !mates) {
         store.commit({ ...s, failed: true }, [['fail', { move: played }]])
         return { ok: false, reason: 'wrong' }
       }
-      let [tree, path] = append(s.tree, s.path, played)
-      const events: Event<PuzzleEvents>[] = [['move', { move: played, path, solver: true }]]
+      const [tree, livePath] = append(s.tree, s.livePath, played)
       const done = s.progress.done + 1
       const solved = mates || done === total
-      const reply = moves[nextIndex(s) + 1]
-      if (!solved && reply) {
-        const answer = play(played.fen, reply)
-        ;[tree, path] = append(tree, path, answer)
-        events.push(['move', { move: answer, path, solver: false }])
-      }
+      const events: Event<PuzzleEvents>[] = [['move', { move: played, path: livePath, solver: true }]]
       if (solved) events.push(['solved', { failed: s.failed }])
       store.commit(
-        { ...s, tree, path, viewed: viewOf(nodeAt(tree, path)!), status: solved ? 'solved' : 'playing', progress: { done, total } },
+        { ...s, tree, livePath, path: livePath, viewed: at(tree, livePath), status: solved ? 'solved' : 'playing', pending: !solved, progress: { done, total } },
         events,
       )
-      return { ok: true, move: played, path }
+      return { ok: true, move: played, path: livePath }
+    },
+
+    navigate(target) {
+      const s = get()
+      const path =
+        target === 'first' ? '' : target === 'last' ? s.livePath : target === 'prev' ? parentPath(s.path) : target === 'next' ? s.path + (nodeAt(s.tree, s.path)?.children[0]?.id ?? '') : target
+      if (path === s.path || !s.livePath.startsWith(path) || !nodeAt(s.tree, path)) return
+      store.commit({ ...s, path, viewed: at(s.tree, path) }, [])
     },
 
     hint() {
       const s = get()
-      const uci = s.status === 'playing' ? moves[nextIndex(s)] : undefined
+      const uci = s.status === 'playing' && !s.pending ? moves[nextIndex(s)] : undefined
       return uci ? { from: uci.slice(0, 2), to: uci.slice(2, 4), ...(uci[4] ? { promotion: uci[4] } : {}) } : null
     },
 

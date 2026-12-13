@@ -53,21 +53,46 @@ describe('analysis', () => {
 })
 
 describe('puzzle', () => {
-  it('auto-plays the opponent and solves step by step', () => {
+  it('waits for advance() before each opponent move and solves step by step', () => {
     const p = createPuzzle({ fen: START_FEN, moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6'] })
-    expect(p.getSnapshot()).toMatchObject({ color: 'black', progress: { done: 0, total: 2 } })
+    expect(p.getSnapshot()).toMatchObject({ color: 'black', pending: true, path: '', progress: { done: 0, total: 2 } })
+    expect(p.hint()).toBeNull()
+    expect(p.move('e5').ok).toBe(false) // the opponent has not moved yet
+    expect(p.advance()).toBe(true)
+    expect(p.advance()).toBe(false)
     expect(p.hint()).toEqual({ from: 'e7', to: 'e5' })
     expect(p.move('d7d5')).toEqual({ ok: false, reason: 'wrong' })
     expect(p.getSnapshot()).toMatchObject({ failed: true, status: 'playing' })
     expect(p.getSnapshot().viewed.san).toBe('e4') // the wrong move is not on the board
     p.move('e5')
+    expect(p.getSnapshot()).toMatchObject({ pending: true, viewed: { san: 'e5' } })
+    p.advance()
     expect(p.getSnapshot().viewed.san).toBe('Nf3')
     p.move('Nc6')
-    expect(p.getSnapshot()).toMatchObject({ status: 'solved', progress: { done: 2, total: 2 } })
+    expect(p.getSnapshot()).toMatchObject({ status: 'solved', pending: false, progress: { done: 2, total: 2 } })
+  })
+
+  it('looks back without losing the live line, and the reply does not pull the view', () => {
+    const p = createPuzzle({ fen: START_FEN, moves: ['e2e4', 'e7e5', 'g1f3', 'b8c6'] })
+    p.advance()
+    p.move('e5')
+    const live = p.getSnapshot().livePath
+    p.navigate('')
+    expect(p.getSnapshot()).toMatchObject({ path: '', viewed: { fen: START_FEN } })
+    p.advance() // Nf3 arrives while the solver looks at the start
+    expect(p.getSnapshot().path).toBe('')
+    expect(p.getSnapshot().livePath.startsWith(live)).toBe(true)
+    p.navigate('nowhere')
+    expect(p.getSnapshot().path).toBe('')
+    p.navigate('next')
+    expect(p.getSnapshot().viewed.san).toBe('e4')
+    p.navigate('last')
+    expect(p.getSnapshot().viewed.san).toBe('Nf3')
   })
 
   it('accepts any mate (v3 bug #10)', () => {
     const p = createPuzzle({ fen: '6k1/5ppp/8/8/8/8/5PPP/RR4K1 b - - 0 1', moves: ['g8h8', 'a1a8'] })
+    p.advance()
     expect(p.move('b1b8').ok).toBe(true)
     expect(p.getSnapshot().status).toBe('solved')
   })
