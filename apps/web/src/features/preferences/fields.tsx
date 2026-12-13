@@ -11,7 +11,8 @@ const tile = "flex flex-col items-center gap-2 rounded-xl p-2.5 ring-1 ring-(--b
 
 export function SettingsFields({ tab }: { tab: Tab }) {
   const { prefs, change, error } = usePreferences();
-  const keys = (Object.keys(SETTINGS) as SettingKey[]).filter((k) => SETTINGS[k].tab === tab);
+  // Una elección con una sola opción (un único pack de sonidos) no se muestra hasta que haya otra
+  const keys = (Object.keys(SETTINGS) as SettingKey[]).filter((k) => SETTINGS[k].tab === tab && (SETTINGS[k].kind === "toggle" || Object.keys(SETTINGS[k].options).length > 1));
   const set = (key: SettingKey, value: string | boolean) => change({ [key]: value } as Partial<Preferences>);
 
   return (

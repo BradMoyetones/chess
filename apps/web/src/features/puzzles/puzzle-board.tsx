@@ -11,6 +11,7 @@ import { Lightbulb, Puzzle as PuzzleIcon } from "lucide-react";
 import { ChessBoard } from "@/features/board/chess-board";
 import { NavControls } from "@/features/board/nav-controls";
 import { usePreferences } from "@/features/preferences/provider";
+import { playSound } from "@/features/sound/sounds";
 import { Note } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -30,6 +31,7 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
   const status = useStore(puzzle, (s) => s.status);
   const failed = useStore(puzzle, (s) => s.failed);
   const pending = useStore(puzzle, (s) => s.pending);
+  const sound = prefs.sound ? prefs.soundSet : null;
   const started = useStore(puzzle, (s) => s.livePath !== "");
   const [wrong, setWrong] = useState(false);
   const [hint, setHint] = useState<Shape[]>([]);
@@ -45,12 +47,12 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
 
   useEffect(() => {
     const offs = [
-      puzzle.on("fail", () => { setWrong(true); setHint([]); record(false); }),
+      puzzle.on("fail", () => { setWrong(true); setHint([]); record(false); if (sound) playSound(sound, "illegal"); }),
       puzzle.on("move", ({ solver }) => { if (solver) { setWrong(false); setHint([]); } }),
       puzzle.on("solved", ({ failed }) => record(!failed)),
     ];
     return () => offs.forEach((off) => off());
-  }, [puzzle, record]);
+  }, [puzzle, record, sound]);
 
   useEffect(() => {
     if (!pending) return;

@@ -11,6 +11,7 @@ import { ChessBoard } from "@/features/board/chess-board";
 import { MoveTree } from "@/features/board/move-tree";
 import { NavControls } from "@/features/board/nav-controls";
 import { InitialAvatar, PlayerBar } from "@/features/board/player-bar";
+import { endBadges } from "@/features/board/end-badges";
 import { formatSan } from "@/features/board/san";
 import { useEngine } from "@/features/engine/use-engine";
 import { usePreferences } from "@/features/preferences/provider";
@@ -109,7 +110,7 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
       outside={prefs.coordinates === "outside"}
       aside={<EvalBar value={best?.eval ?? null} flipped={orientation === "black"} />}
       top={bar(other)}
-      board={<ChessBoard store={analysis} orientation={orientation} shapes={shapes} />}
+      board={<ChessBoard badges={endBadges(viewed.end, viewed.pieces)} store={analysis} orientation={orientation} shapes={shapes} />}
       bottom={bar(orientation)}
       panel={
         <Panel

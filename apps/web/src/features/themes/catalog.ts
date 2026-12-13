@@ -16,3 +16,10 @@ export const boardThemeOf = (id: string): BoardTheme => BOARD_THEMES.find((t) =>
 
 /** La imagen de una pieza de un set: pieceSrc("maestro", "w", "K") */
 export const pieceSrc = (set: string, c: "w" | "b", role: string) => pieceSetOf(set).url.replace("{c}", c).replace("{Role}", role.toUpperCase());
+
+export type SoundSet = { readonly id: string; readonly name: string } & Credited;
+export const SOUND_SETS: readonly SoundSet[] = catalog.soundSets;
+export const DEFAULT_SOUND_SET: string = catalog.defaults.soundSet;
+/** Los eventos que suenan; cada pack trae un archivo por evento */
+export type SoundName = "move" | "capture" | "check" | "castle" | "promote" | "premove" | "illegal" | "game-start" | "game-end";
+export const soundSrc = (set: string, name: SoundName) => `/themes/sounds/${(SOUND_SETS.find((s) => s.id === set) ?? SOUND_SETS.find((s) => s.id === DEFAULT_SOUND_SET)!).id}/${name}.wav`;

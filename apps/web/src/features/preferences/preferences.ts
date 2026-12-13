@@ -2,7 +2,7 @@
 // defecto. De aquí salen la validación, Ajustes y el engranaje del tablero. Un ajuste nuevo = una entrada aquí y quien lo
 // use; la base no cambia (user_profile.preferences es JSON) y las pantallas lo pintan solas.
 // Valores por defecto como chess.com, salvo «Mostrar movimientos legales», activo como en sus cuentas nuevas.
-import { BOARD_THEMES, DEFAULT_BOARD_THEME, DEFAULT_PIECE_SET, PIECE_SETS } from "../themes/catalog.ts";
+import { BOARD_THEMES, DEFAULT_BOARD_THEME, DEFAULT_PIECE_SET, DEFAULT_SOUND_SET, PIECE_SETS, SOUND_SETS } from "../themes/catalog.ts";
 
 export const TABS = { board: "Tablero", play: "Jugar", analysis: "Análisis" } as const;
 export type Tab = keyof typeof TABS;
@@ -23,6 +23,8 @@ export const SETTINGS = {
   highlightLastMove: { tab: "board", kind: "toggle", label: "Resaltar la última jugada", default: true },
   showDests: { tab: "board", kind: "toggle", label: "Mostrar movimientos legales", default: true },
   whiteOnBottom: { tab: "board", kind: "toggle", label: "Blancas siempre abajo", description: "En tus partidas y puzzles, aunque juegues con negras.", default: false },
+  sound: { tab: "board", kind: "toggle", label: "Reproducir sonidos", default: true },
+  soundSet: { tab: "board", kind: "choice", label: "Tema de sonido", options: names(SOUND_SETS), default: DEFAULT_SOUND_SET },
   moveMethod: { tab: "play", kind: "choice", label: "Método de movimiento", options: { both: "Arrastrar o clic", drag: "Arrastrar", click: "Clic" }, default: "both" },
   premoves: { tab: "play", kind: "toggle", label: "Permitir premoves", description: "Deja lista tu jugada mientras el rival piensa. Se aplica desde la próxima partida.", default: false },
   autoQueen: { tab: "play", kind: "toggle", label: "Coronar siempre a dama", description: "Mantén Alt al coronar para elegir otra pieza.", default: false },

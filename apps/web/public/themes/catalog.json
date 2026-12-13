@@ -1,8 +1,9 @@
 {
-  "$comment": "Temas del tablero como datos. Piezas: public/themes/pieces/<id>/{c}{Role}.svg (wK.svg, bQ.svg…). Para sumar uno, su carpeta y una entrada aquí.",
+  "$comment": "Temas del tablero como datos. Piezas: public/themes/pieces/<id>/{c}{Role}.svg (wK.svg, bQ.svg…). Para sumar uno, su carpeta y una entrada aquí. Sonidos: public/themes/sounds/<id>/<evento>.wav (move, capture, check, castle, promote, premove, illegal, game-start, game-end).",
   "defaults": {
     "pieceSet": "maestro",
-    "boardTheme": "green"
+    "boardTheme": "green",
+    "soundSet": "madera"
   },
   "pieceSets": [
     {
@@ -225,6 +226,15 @@
           "ranks": 8
         }
       }
+    }
+  ],
+  "soundSets": [
+    {
+      "id": "madera",
+      "name": "Madera",
+      "author": "JJTaynos, MattyCauldron, simone_ds, taure, Sadiquecat y Froey_ (Freesound)",
+      "license": "CC0-1.0",
+      "source": "https://freesound.org/s/733932/"
     }
   ]
 }

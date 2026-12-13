@@ -7,12 +7,14 @@ import { Bot as BotIcon, Flag, RotateCcw, Swords, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChessBoard } from "@/features/board/chess-board";
+import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
 import { NavControls } from "@/features/board/nav-controls";
 import { InitialAvatar, PlayerBar } from "@/features/board/player-bar";
 import { endText } from "@/features/board/status";
 import { useEngine } from "@/features/engine/use-engine";
 import { usePreferences } from "@/features/preferences/provider";
+import { playSound } from "@/features/sound/sounds";
 import { Choice } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -89,6 +91,17 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
   const path = useStore(game, (s) => s.path);
   const livePath = useStore(game, (s) => s.livePath);
 
+  // Inicio y fin suenan como en chess.com; el fin por mate o ahogado ya lo suena el tablero con la jugada
+  const sound = prefs.sound ? prefs.soundSet : null;
+  useEffect(() => {
+    if (sound) playSound(sound, "game-start");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al empezar la partida
+  }, []);
+  const endedWithoutMove = status.kind === "ended" && !live.end;
+  useEffect(() => {
+    if (endedWithoutMove && sound) playSound(sound, "game-end");
+  }, [endedWithoutMove, sound]);
+
   useEffect(() => {
     void engine?.setOptions({ "Skill Level": bot.skill }).catch(() => {});
   }, [engine, bot.skill]);
@@ -126,7 +139,7 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
     <GameLayout
       outside={prefs.coordinates === "outside"}
       top={orientation === color ? botBar : meBar}
-      board={<ChessBoard store={game} color={color} orientation={orientation} />}
+      board={<ChessBoard store={game} color={color} orientation={orientation} badges={status.kind === "ended" && path === livePath ? endBadges(status, live.pieces) : []} />}
       bottom={orientation === color ? meBar : botBar}
       panel={
         <Panel
