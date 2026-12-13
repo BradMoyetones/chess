@@ -4,6 +4,17 @@ import { applyTheme, arrowOpacity, arrowStyle, brushes, DEFAULT_THEME, pieceUrl,
 
 type Dests = ReadonlyMap<Square, readonly Square[]>
 
+/** A result marker on a square (the winner's king, the mated king…): it tints the square, shows its label, then
+ *  shrinks to a round badge in the square's corner, as chess.com does at the end of a game. */
+export interface Badge {
+  readonly square: Square
+  readonly color: string
+  /** Text shown for a moment, such as "Winner". */
+  readonly label?: string
+  /** White SVG markup for the badge's icon. */
+  readonly icon: string
+}
+
 export interface BoardOptions {
   readonly pieceSet: PieceSet
   readonly theme?: BoardTheme
@@ -43,6 +54,8 @@ export interface BoardOptions {
   readonly onShapesChange?: (shapes: readonly Shape[]) => void
   /** Every click or keyboard press on a square, before the board handles it (editors place pieces with it). */
   readonly onSquareClick?: (square: Square) => void
+  /** End-of-game markers. A new one animates in; one already shown stays put. */
+  readonly badges?: readonly Badge[]
 }
 
 export interface Board {
@@ -79,6 +92,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     showDests: true,
     showLastMove: true,
     autoQueen: false,
+    badges: [],
     promotionRoles: ['q', 'n', 'r', 'b'],
     describe: defaultDescribe,
     ...initial,
@@ -108,6 +122,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'
   el.append(svg)
+  const badgeLayer = layer(4)
+  const badgeNodes = new Map<string, HTMLElement>()
   const promo = layer(5)
   const live = document.createElement('div')
   live.setAttribute('aria-live', 'polite')
@@ -254,6 +270,44 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     svg.setAttribute('viewBox', viewBox)
     const arrowAlpha = arrowOpacity(theme)
     svg.innerHTML = arrows.map(s => `<path d="${arrowShape(screenOf(s.orig, o.orientation, g()), screenOf(s.dest!, o.orientation, g()), style)}" fill="${color(s)}" opacity="${arrowAlpha}"/>`).join('')
+  }
+
+  // chess.com's timing: 0.3 s in, 0.7 s hold, 0.3 s to the corner. Sizes are fractions of a square.
+  function drawBadges(animate: boolean): void {
+    const key = (b: Badge) => `${b.square}|${b.color}|${b.label ?? ''}`
+    const wanted = new Map(o.badges.map(b => [key(b), b]))
+    for (const [k, node] of badgeNodes) if (!wanted.has(k)) { node.remove(); badgeNodes.delete(k) }
+    for (const [k, b] of wanted) {
+      if (badgeNodes.has(k)) continue
+      const [x, y] = screenOf(b.square, o.orientation, g())
+      const top = y === 0, right = x === g().files - 1
+      const sq = `(100cqi / ${g().files})`
+      const cx = right ? '81.25%' : '95%', cy = top ? '18.75%' : '5%'
+      const shift = right ? '-100%' : '-50%'
+      const node = document.createElement('div')
+      node.style.cssText = `position:absolute;${box(b.square)};pointer-events:none`
+      node.innerHTML =
+        `<div data-tint style="position:absolute;inset:0;background:${b.color};opacity:0"></div>` +
+        `<div data-dot style="position:absolute;left:${cx};top:${cy};width:37.5%;height:37.5%;border-radius:50%;background:${b.color};box-shadow:0 1px rgb(0 0 0 / 0.35);transform:translate(-50%,-50%);opacity:0"></div>` +
+        `<div data-icon style="position:absolute;left:50%;top:62.5%;width:70%;height:70%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px rgb(0 0 0 / 0.35));opacity:0">${b.icon}</div>` +
+        (b.label
+          ? `<div data-text style="position:absolute;left:${right ? '100%' : cx};top:${top ? `calc(${sq} * 15 / 82.5)` : cy};transform:translate(${shift},-50%);transform-origin:${right ? '100% 50%' : '50% 50%'};white-space:nowrap;background:#fff;color:${b.color};font:700 calc(${sq} * 18 / 82.5)/calc(${sq} * 30 / 82.5) system-ui,sans-serif;padding:0 calc(${sq} * 14 / 82.5);border-radius:500px;box-shadow:0 1px rgb(0 0 0 / 0.35);opacity:0">${b.label}</div>`
+          : '')
+      badgeLayer.append(node)
+      badgeNodes.set(k, node)
+      const play = animate && !reduceMotion
+      const ease = 'cubic-bezier(0, 0, 0.2, 1)'
+      const first = { duration: play ? 300 : 0, fill: 'forwards' as const, easing: ease }
+      const late = { delay: play ? 700 : 0, duration: play ? 300 : 0, fill: 'forwards' as const, easing: ease }
+      const part = (name: string) => node.querySelector<HTMLElement>(`[data-${name}]`)!
+      const then = (a: Animation, next: () => void) => void a.finished.then(next, () => {})
+      then(part('tint').animate([{ opacity: 0 }, { opacity: 0.8 }], first), () => part('tint').animate([{ opacity: 0.8 }, { opacity: 0 }], late))
+      then(part('icon').animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(0.4)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], first), () =>
+        part('icon').animate([{ opacity: 1, left: '50%', top: '62.5%', transform: 'translate(-50%,-50%)' }, { opacity: 1, left: cx, top: `calc(${cy} + 1%)`, transform: 'translate(-50%,-50%) scale(0.55)' }], late))
+      part('dot').animate([{ opacity: 0, transform: 'translate(-50%,-50%) scaleX(2.13)' }, { opacity: 1, transform: 'translate(-50%,-50%) scaleX(1)' }], { ...late, delay: play ? 1000 : 0 })
+      if (b.label) then(part('text').animate([{ opacity: 0, marginTop: '20%' }, { opacity: 1, marginTop: '0%' }], first), () =>
+        part('text').animate([{ opacity: 1, transform: `translate(${shift},-50%)` }, { opacity: 0, transform: `translate(${shift},-50%) scaleX(0)` }], late))
+    }
   }
 
   function drawPromotion(): void {
@@ -447,6 +501,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   drawPieces(false)
   drawMarks()
   drawShapes()
+  drawBadges(true)
 
   return {
     element: el,
@@ -464,6 +519,12 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
       if (changed('dests') && selected && !destsFrom(selected).length) selected = null
       drawMarks()
       if (layout || changed('shapes') || changed('theme')) drawShapes()
+      // A new layout puts the badges already shown in their new place, without replaying them
+      if (layout) {
+        for (const node of badgeNodes.values()) node.remove()
+        badgeNodes.clear()
+        drawBadges(false)
+      } else if (changed('badges')) drawBadges(true)
     },
     destroy() {
       el.remove()
