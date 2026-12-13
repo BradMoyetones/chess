@@ -392,7 +392,9 @@ Orden: 4.1 contracts + ticket · 4.2 actor, jugadas, reloj y finales con tests d
 
 **Gate:** ningún mensaje del cliente puede cambiar un resultado ni un rating; hay tests de integración de 2 clientes simulados.
 
-### Fase 5: Social y lobby
+### Fase 5: Social y lobby · **hecha (2026-12-13)**
+Commits 1255634 (colas de emparejamiento: oleadas cada 1 s, ventana ±100 que se abre 50 cada 2 s hasta ±600 y cualquiera a los 20 s; rating de la base; nunca con bloqueados), 64f18e5 (`/u/[handle]` con ratings, récord e historial; `/leaderboard`; seguir y bloquear), 3d8802d (revisión con precisión estilo lichess, Stockfish en el navegador). `apps/chess-test` retirada. Quedan para más adelante: gráfica del historial de rating (evilcharts), quién está en línea, retar a un amigo desde su perfil y el aumento de la desviación por inactividad (Glicko).
+
 1. Seeks y pools de emparejamiento rápido (oleadas periódicas; el rango de rating se amplía con la espera). El rating sale de la base de datos, nunca del cliente.
 2. Perfil público, historial de partidas, leaderboard por categoría y amigos (incluido bloquear).
 3. Revisión de partida: precisión por jugada y por partida (fórmula de Lichess, reimplementada desde la matemática porque lila es AGPL), calculada en el navegador.
