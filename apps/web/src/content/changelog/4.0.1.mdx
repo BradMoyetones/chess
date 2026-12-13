@@ -1,0 +1,22 @@
+---
+title: La v4, ya en npm
+description: El mismo código de la 4.0.0, publicado desde GitHub Actions con provenance. @chess-fw/core 4.0.0 nunca quedó disponible en npm.
+date: 2026-12-13
+icon: check
+tint: "#779556"
+tags: [core, board, react, engine]
+highlights:
+  - icon: lock
+    title: Publicado con provenance
+    text: Los cuatro paquetes salen del workflow Release por trusted publishing, sin tokens.
+    to: publicado-con-provenance
+changes:
+  fixed:
+    - "@chess-fw/core 4.x llega a npm: instala la 4.0.1 (la 4.0.0 de core no quedó disponible)."
+---
+
+## Publicado con provenance
+
+No cambia nada en el código. `@chess-fw/core@4.0.0` se quedó validando en npm y nunca se pudo instalar, así que la v4
+sale completa como 4.0.1: `core`, `board`, `react` y `engine` juntos, publicados desde GitHub Actions con trusted
+publishing y provenance.
