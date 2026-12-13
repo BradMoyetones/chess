@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { pieceSrc } from "@/features/themes/catalog";
 import { captured } from "./captured";
 
-export function PlayerBar({ name, rating, avatar, color, material, pieceSet, active, detail }: {
+export function PlayerBar({ name, rating, avatar, color, material, pieceSet, active, detail, clock }: {
   name: string;
   rating?: number | string;
   avatar: ReactNode;
@@ -15,6 +15,8 @@ export function PlayerBar({ name, rating, avatar, color, material, pieceSet, act
   active?: boolean;
   /** Texto a la derecha (p. ej. «Pensando…») */
   detail?: string;
+  /** El reloj de una partida con tiempo, a la derecha como en chess.com (va en lugar de `detail`) */
+  clock?: ReactNode;
 }) {
   const up = material ? captured(material, color) : null;
   const theirs = color === "white" ? "b" : "w";
@@ -35,7 +37,12 @@ export function PlayerBar({ name, rating, avatar, color, material, pieceSet, act
           </p>
         )}
       </div>
-      {(detail || active) && (
+      {clock ? (
+        <div className="ms-auto flex items-center gap-2">
+          {detail && <span className="text-xs font-semibold text-muted-foreground">{detail}</span>}
+          {clock}
+        </div>
+      ) : (detail || active) && (
         <span className={`ms-auto rounded-lg px-2.5 py-1 text-xs font-semibold ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
           {detail ?? "Juega"}
         </span>

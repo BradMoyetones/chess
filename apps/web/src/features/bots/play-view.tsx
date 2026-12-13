@@ -3,9 +3,11 @@
 // la vista; durante la partida, jugadas, navegación y acciones; al terminar, resultado, revancha y análisis.
 import { createGame, positionOf, START_FEN, type Color } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
-import { Bot as BotIcon, Flag, RotateCcw, Swords, Undo2 } from "lucide-react";
+import { categoryOf, TIME_CONTROLS } from "@chess/contracts";
+import { Bot as BotIcon, Flag, RotateCcw, Swords, Undo2, Users } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
@@ -15,18 +17,34 @@ import { endText } from "@/features/board/status";
 import { useEngine } from "@/features/engine/use-engine";
 import { usePreferences } from "@/features/preferences/provider";
 import { playSound } from "@/features/sound/sounds";
-import { Choice } from "@/features/settings/ui";
+import { createChallenge } from "@/features/live/actions";
+import { Choice, Note, Switch } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { BotAvatar } from "./bot-avatar";
 import { BOTS, botOf, type Bot } from "./bots";
 
 const SIDES = { white: "Blancas", random: "Al azar", black: "Negras" } as const;
+const MODES = { bots: "Bots", friend: "Con un amigo" } as const;
+const CATEGORY = { bullet: "Bala", blitz: "Blitz", rapid: "Rápida", classical: "Clásica" } as const;
+const tcLabel = ({ base, increment }: { base: number; increment: number }) => (increment ? `${base / 60} | ${increment}` : `${base / 60} min`);
 type Side = keyof typeof SIDES;
 const START = positionOf(START_FEN);
 
-export function PlayView({ me }: { me: string }) {
+export function PlayView({ me, signedIn }: { me: string; signedIn: boolean }) {
   const { prefs } = usePreferences();
+  const router = useRouter();
+  const [mode, setMode] = useState<keyof typeof MODES>("bots");
+  const [tc, setTc] = useState(4); // 10 min, el de por defecto de chess.com
+  const [rated, setRated] = useState(true);
+  const [creating, startCreating] = useTransition();
+  const [problem, setProblem] = useState<string | null>(null);
+  const challenge = () =>
+    startCreating(async () => {
+      const r = await createChallenge({ ...TIME_CONTROLS[tc]!, color: side, rated });
+      if ("error" in r) setProblem(r.error);
+      else router.push(`/game/${r.id}`);
+    });
   const [botId, setBotId] = useState(BOTS[0]!.id);
   const [side, setSide] = useState<Side>("white");
   const [round, setRound] = useState<{ n: number; color: Color } | null>(null);
@@ -37,7 +55,12 @@ export function PlayView({ me }: { me: string }) {
 
   const mine: Color = side === "black" ? "black" : "white";
   const orientation: Color = prefs.whiteOnBottom ? "white" : mine;
-  const botBar = <PlayerBar name={bot.name} rating={bot.rating} avatar={<BotAvatar name={bot.name} />} color={mine === "white" ? "black" : "white"} pieceSet={prefs.pieceSet} />;
+  const botBar =
+    mode === "bots" ? (
+      <PlayerBar name={bot.name} rating={bot.rating} avatar={<BotAvatar name={bot.name} />} color={mine === "white" ? "black" : "white"} pieceSet={prefs.pieceSet} />
+    ) : (
+      <PlayerBar name="Rival" avatar={<InitialAvatar name="?" />} color={mine === "white" ? "black" : "white"} pieceSet={prefs.pieceSet} />
+    );
   const meBar = <PlayerBar name={me} avatar={<InitialAvatar name={me} />} color={mine} pieceSet={prefs.pieceSet} />;
   return (
     <GameLayout
@@ -46,7 +69,52 @@ export function PlayView({ me }: { me: string }) {
       board={<ChessBoard pieces={START.pieces} orientation={orientation} />}
       bottom={orientation === mine ? meBar : botBar}
       panel={
-        <Panel icon={BotIcon} title="Jugar contra bots" footer={<button type="button" className={btn.big} onClick={() => start()}>Jugar</button>}>
+        <Panel
+          icon={mode === "bots" ? BotIcon : Users}
+          title={mode === "bots" ? "Jugar contra bots" : "Jugar con un amigo"}
+          footer={
+            mode === "bots" ? (
+              <button type="button" className={btn.big} onClick={() => start()}>Jugar</button>
+            ) : signedIn ? (
+              <button type="button" className={btn.big} disabled={creating} onClick={challenge}>Crear reto</button>
+            ) : (
+              <Link href="/login?next=/play" className={btn.big}>Entrar para retar</Link>
+            )
+          }
+        >
+          <div className="border-b border-(--border) p-3">
+            <Choice value={mode} options={MODES} label="Modo" onChange={setMode} />
+          </div>
+          {mode === "friend" ? (
+            <div className="flex flex-col gap-5 p-4">
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium">Ritmo</p>
+                <div role="radiogroup" aria-label="Ritmo" className="grid grid-cols-3 gap-2">
+                  {TIME_CONTROLS.map((t, i) => (
+                    <button key={i} type="button" role="radio" aria-checked={i === tc} onClick={() => setTc(i)}
+                      className="flex flex-col items-center rounded-xl p-2.5 ring-1 ring-(--border) transition hover:bg-foreground/5 aria-checked:bg-foreground/[0.06] aria-checked:ring-2 aria-checked:ring-primary">
+                      <span className="text-sm font-semibold">{tcLabel(t)}</span>
+                      <span className="text-xs text-muted-foreground">{CATEGORY[categoryOf(t)]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-medium">Juegas con</p>
+                <Choice value={side} options={SIDES} label="Juegas con" onChange={setSide} />
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium">Con rating</p>
+                  <p className="text-sm text-muted-foreground">Cuenta para tu rating de {CATEGORY[categoryOf(TIME_CONTROLS[tc]!)].toLowerCase()}.</p>
+                </div>
+                <Switch checked={rated} onChange={setRated} label="Con rating" />
+              </div>
+              <p className="text-sm text-muted-foreground">Te damos un enlace para compartir; la partida empieza cuando lo acepten.</p>
+              {problem && <Note tone="error">{problem}</Note>}
+            </div>
+          ) : (
+          <>
           <div className="flex gap-4 border-b border-(--border) p-4">
             <BotAvatar name={bot.name} size={64} />
             <div className="min-w-0">
@@ -72,6 +140,8 @@ export function PlayView({ me }: { me: string }) {
             <p className="text-sm font-medium">Juegas con</p>
             <Choice value={side} options={SIDES} label="Juegas con" onChange={setSide} />
           </div>
+          </>
+          )}
         </Panel>
       }
     />

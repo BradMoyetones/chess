@@ -24,7 +24,7 @@ async function Play() {
   const profile = user && (await getProfile(user.id));
   return (
     <PreferencesProvider initial={await getPreferences()}>
-      <PlayView me={profile?.handle ?? "Tú"} />
+      <PlayView me={profile?.handle ?? "Tú"} signedIn={!!profile} />
     </PreferencesProvider>
   );
 }
