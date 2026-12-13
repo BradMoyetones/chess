@@ -1,0 +1,105 @@
+// Los mensajes entre el navegador y `realtime`, validados con zod en los dos lados. El servidor manda: el cliente solo
+// pide (jugar, rendirse, ofrecer tablas…) y el servidor responde con eventos numerados (`v`). Al reconectar, el cliente
+// manda `hello` con el último `v` que vio y recibe lo que le falta, o el estado entero.
+import { z } from "zod";
+
+/** Ritmos de la rejilla (como chess.com), en segundos: base + incremento */
+export const TIME_CONTROLS = [
+  { base: 60, increment: 0 },
+  { base: 180, increment: 0 },
+  { base: 180, increment: 2 },
+  { base: 300, increment: 0 },
+  { base: 600, increment: 0 },
+  { base: 900, increment: 10 },
+  { base: 1800, increment: 0 },
+] as const;
+
+export const timeControl = z.object({ base: z.number().int().min(15).max(10_800), increment: z.number().int().min(0).max(180) });
+export type TimeControl = z.infer<typeof timeControl>;
+
+export type Category = "bullet" | "blitz" | "rapid" | "classical";
+/** Categoría de rating por el tiempo estimado de la partida, base + 40·incremento (como lichess) */
+export function categoryOf({ base, increment }: TimeControl): Category {
+  const estimate = base + 40 * increment;
+  return estimate < 180 ? "bullet" : estimate < 480 ? "blitz" : estimate < 1500 ? "rapid" : "classical";
+}
+
+export const gameId = z.string().regex(/^[A-Za-z0-9]{8}$/);
+const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
+const color = z.enum(["white", "black"]);
+
+// Cliente → servidor
+export const clientMessage = z.discriminatedUnion("type", [
+  /** Entrar a una partida (jugando o mirando); `since` = último evento visto, para ponerse al día */
+  z.object({ type: z.literal("hello"), game: gameId, since: z.number().int().min(0).optional() }),
+  /** `ply` = jugadas que había cuando se jugó: una jugada repetida o vieja se descarta */
+  z.object({ type: z.literal("move"), uci, ply: z.number().int().min(0) }),
+  z.object({ type: z.literal("resign") }),
+  z.object({ type: z.literal("abort") }),
+  z.object({ type: z.literal("draw"), action: z.enum(["offer", "accept", "decline"]) }),
+  z.object({ type: z.literal("rematch"), action: z.enum(["offer", "accept", "decline"]) }),
+  z.object({ type: z.literal("ping"), t: z.number() }),
+]);
+export type ClientMessage = z.infer<typeof clientMessage>;
+
+const player = z.object({ id: z.string(), name: z.string(), rating: z.number().int().nullable(), provisional: z.boolean() });
+const clock = z.object({ white: z.number(), black: z.number() });
+export const termination = z.enum(["checkmate", "stalemate", "insufficient", "fifty", "threefold", "timeout", "resign", "agreement", "abort", "abandon"]);
+const result = z.enum(["1-0", "0-1", "1/2-1/2", "*"]);
+const ratingChange = z.object({ before: z.number().int(), after: z.number().int() });
+
+export const gameState = z.object({
+  id: gameId,
+  white: player,
+  black: player,
+  timeControl,
+  rated: z.boolean(),
+  moves: z.array(uci),
+  clock,
+  /** Quién tiene el reloj corriendo; null antes de la primera jugada de cada uno y al terminar */
+  running: color.nullable(),
+  status: z.enum(["playing", "ended"]),
+  result,
+  termination: termination.nullable(),
+  drawOffer: color.nullable(),
+  rematchOffer: color.nullable(),
+  ratings: z.object({ white: ratingChange, black: ratingChange }).nullable(),
+});
+export type GameState = z.infer<typeof gameState>;
+
+// Servidor → cliente. Todos los que cambian la partida llevan `v`.
+const versioned = { v: z.number().int().min(1) };
+export const serverMessage = z.discriminatedUnion("type", [
+  /** El estado entero: al entrar, o al reconectar si faltan demasiados eventos */
+  z.object({ type: z.literal("state"), ...versioned, game: gameState, you: color.nullable() }),
+  z.object({ type: z.literal("move"), ...versioned, uci, san: z.string(), clock, running: color.nullable() }),
+  z.object({ type: z.literal("end"), ...versioned, result, termination, ratings: gameState.shape.ratings }),
+  z.object({ type: z.literal("draw"), ...versioned, action: z.enum(["offer", "decline"]), by: color }),
+  z.object({ type: z.literal("rematch"), ...versioned, action: z.enum(["offer", "decline"]), by: color }),
+  /** La revancha empezó: la nueva partida */
+  z.object({ type: z.literal("next"), ...versioned, game: gameId }),
+  /** El rival se fue o volvió (la cuenta atrás para reclamar el abandono la lleva el servidor) */
+  z.object({ type: z.literal("presence"), ...versioned, color, online: z.boolean() }),
+  z.object({ type: z.literal("pong"), t: z.number() }),
+  z.object({ type: z.literal("error"), code: z.enum(["bad-message", "not-found", "not-your-turn", "illegal", "not-player", "ended"]), message: z.string() }),
+]);
+export type ServerMessage = z.infer<typeof serverMessage>;
+
+/** Lee un mensaje de texto: JSON y forma válidos, o null (el que llama responde `bad-message`) */
+export function parseClient(raw: string): ClientMessage | null {
+  try {
+    const parsed = clientMessage.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseServer(raw: string): ServerMessage | null {
+  try {
+    const parsed = serverMessage.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}

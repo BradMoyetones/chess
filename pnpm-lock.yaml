@@ -249,6 +249,9 @@ importers:
       '@chess-fw/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@chess/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@chess/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -319,6 +322,16 @@ importers:
       tsdown:
         specifier: 0.23.10
         version: 0.23.10(tsx@4.23.15)(typescript@6.0.3)
+
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.1.0
+        version: 26.1.1
 
   packages/core:
     dependencies:

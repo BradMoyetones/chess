@@ -19,6 +19,7 @@
     "@chess-fw/core": "workspace:*",
     "@chess-fw/engine": "workspace:*",
     "@chess-fw/react": "workspace:*",
+    "@chess/contracts": "workspace:*",
     "@chess/db": "workspace:*",
     "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
