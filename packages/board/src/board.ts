@@ -29,6 +29,10 @@ export interface BoardOptions {
   readonly moveMethod?: 'both' | 'drag' | 'click'
   /** Dots and rings on the squares the selected piece can reach. */
   readonly showDests?: boolean
+  /** Highlight the last move's squares. */
+  readonly showLastMove?: boolean
+  /** Promote to the first of promotionRoles without asking; holding Alt while moving asks anyway (chess.com). */
+  readonly autoQueen?: boolean
   /** Promotion choices, in order. */
   readonly promotionRoles?: readonly string[]
   /** Screen-reader text for a square, such as "e4, white knight". */
@@ -73,6 +77,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     animation: 200,
     moveMethod: 'both',
     showDests: true,
+    showLastMove: true,
+    autoQueen: false,
     promotionRoles: ['q', 'n', 'r', 'b'],
     describe: defaultDescribe,
     ...initial,
@@ -122,6 +128,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   let hover: Square | null = null
   let cursor: Square | null = null
   let keyboard = false
+  let alt = false
   let promotion: { from: Square; to: Square } | null = null
 
   const g = () => o.geometry
@@ -213,7 +220,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   function drawMarks(): void {
     const parts: string[] = []
     const mark = (sq: Square, style: string) => parts.push(`<div style="position:absolute;${box(sq)};${style}"></div>`)
-    const last = o.lastMove ? [o.lastMove.from, o.lastMove.to] : []
+    const last = o.lastMove && o.showLastMove ? [o.lastMove.from, o.lastMove.to] : []
     for (const sq of last) mark(sq, 'background:var(--cfw-lastMove)')
     for (const p of o.premoves) for (const sq of [p.from, p.to]) mark(sq, 'background:var(--cfw-premove)')
     if (o.check) mark(o.check, 'background:radial-gradient(ellipse at center,var(--cfw-check) 0%,transparent 70%)')
@@ -289,12 +296,12 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     const promoting = piece?.role === 'p' && coordsOf(to)[1] === lastRank
     selected = null
     if (premove) o.onPremove?.({ from, to, ...(promoting ? { promotion: 'q' } : {}) })
-    else if (promoting) {
+    else if (promoting && !(o.autoQueen && !alt)) {
       promotion = { from, to }
       drawPromotion()
     } else {
       instant = !!dragged
-      o.onMove?.({ from, to })
+      o.onMove?.({ from, to, ...(promoting ? { promotion: o.promotionRoles[0]! } : {}) })
     }
     settle(dragged)
     drawMarks()
@@ -321,6 +328,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
 
   function onPointerDown(e: PointerEvent): void {
     keyboard = false
+    alt = e.altKey
     if (promotion) {
       promotion = null
       drawPromotion()
@@ -382,6 +390,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
       return
     }
     if (!drag) return
+    alt = e.altKey
     const d = drag
     drag = null
     hover = null
@@ -403,6 +412,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   }
 
   function onKeyDown(e: KeyboardEvent): void {
+    alt = e.altKey
     const moves: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }
     keyboard = true
     if (!cursor) cursor = selected ?? squareAtScreen(Math.floor(g().files / 2), g().ranks - 1, o.orientation, g())
