@@ -1,9 +1,18 @@
 "use client";
 
 import { Board, type BoardProps } from "@chess-fw/react";
-import { boardThemeOf, pieceSetOf, type Look } from "@/features/themes/catalog";
+import type { Preferences } from "@/features/preferences/preferences";
+import { boardThemeOf, pieceSetOf } from "@/features/themes/catalog";
 
-/** El tablero de @chess-fw con las piezas y el tablero de quien visita (los objetos del catálogo son estables). */
-export function ChessBoard({ look, className, ...props }: Omit<BoardProps, "pieceSet" | "theme"> & { look: Look }) {
-  return <Board pieceSet={pieceSetOf(look.pieceSet)} theme={boardThemeOf(look.boardTheme)} className={className ?? "w-full"} {...props} />;
+/** El tablero de @chess-fw con las piezas, el tablero y las coordenadas de quien visita (objetos del catálogo, estables). */
+export function ChessBoard({ prefs, className, ...props }: Omit<BoardProps, "pieceSet" | "theme" | "coordinates"> & { prefs: Preferences }) {
+  return (
+    <Board
+      pieceSet={pieceSetOf(prefs.pieceSet)}
+      theme={boardThemeOf(prefs.boardTheme)}
+      coordinates={prefs.coordinates === "none" ? false : prefs.coordinates}
+      className={className ?? "w-full"}
+      {...props}
+    />
+  );
 }

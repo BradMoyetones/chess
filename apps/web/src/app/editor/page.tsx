@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PositionEditor } from "@/features/editor/position-editor";
-import { PageShell } from "@/features/shell/page-shell";
-import { getLook } from "@/features/themes/look";
+import { getPreferences } from "@/features/preferences/get";
+import { AppShell } from "@/features/shell/app-shell";
 
 export const metadata: Metadata = { title: "Editor", description: "Arma cualquier posición y analízala con Stockfish." };
 
 export default function EditorPage() {
   return (
-    <PageShell path="/editor" title="Editor" board>
+    <AppShell path="/editor">
       <Suspense>
         <Editor />
       </Suspense>
-    </PageShell>
+    </AppShell>
   );
 }
 
 async function Editor() {
-  return <PositionEditor look={await getLook()} />;
+  return <PositionEditor prefs={await getPreferences()} />;
 }

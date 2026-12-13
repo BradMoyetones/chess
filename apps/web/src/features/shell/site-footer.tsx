@@ -7,7 +7,7 @@ export function SiteFooter() {
     {
       title: "Jugar",
       links: [
-        { label: "Contra el bot", href: "/play" },
+        { label: "Jugar contra bots", href: "/play" },
         { label: "Puzzles", href: "/puzzles" },
         { label: "Análisis", href: "/analysis" },
         { label: "Editor", href: "/editor" },
@@ -27,6 +27,7 @@ export function SiteFooter() {
         { label: "CraterCore", href: "https://cratercore.com" },
         { label: "Código del motor (Stockfish, GPL)", href: "https://github.com/nmrugg/stockfish.js" },
         { label: "Puzzles de Lichess (CC0)", href: "https://database.lichess.org/#puzzles" },
+        { label: "Créditos de piezas", href: "/credits" },
       ],
     },
   ];

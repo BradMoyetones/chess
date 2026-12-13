@@ -218,3 +218,20 @@
 @media (prefers-reduced-motion: reduce) {
   .mobile-menu { transition: none; }
 }
+
+/* Vista de juego (features/shell/game-layout.tsx), con el reparto de chess.com: el tablero es lo más grande que quepa
+   entre la barra lateral (--rail), el panel (--panel) y el alto de la ventana menos las barras de jugador (--chrome). */
+.game {
+  --rail: 0px;
+  --panel: 0px;
+  --chrome: 132px;
+  --aside: 0px;
+  --board: calc(100vw - 32px - var(--aside));
+}
+.game[data-bars="false"] { --chrome: 32px; }
+.game[data-eval="true"] { --aside: 38px; }
+@media (min-width: 1024px) {
+  .game { --rail: 64px; --panel: 360px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - 48px - var(--aside))); }
+}
+@media (min-width: 1280px) { .game { --rail: 170px; --panel: 420px; } }
+@media (min-width: 1536px) { .game { --panel: 500px; } }

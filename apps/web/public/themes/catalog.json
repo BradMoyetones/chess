@@ -1,0 +1,230 @@
+{
+  "$comment": "Temas del tablero como datos. Piezas: public/themes/pieces/<id>/{c}{Role}.svg (wK.svg, bQ.svg…). Para sumar uno, su carpeta y una entrada aquí.",
+  "defaults": {
+    "pieceSet": "maestro",
+    "boardTheme": "green"
+  },
+  "pieceSets": [
+    {
+      "id": "maestro",
+      "name": "Maestro",
+      "author": "sadsnake1",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/maestro"
+    },
+    {
+      "id": "staunty",
+      "name": "Staunty",
+      "author": "sadsnake1",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/staunty"
+    },
+    {
+      "id": "california",
+      "name": "California",
+      "author": "Jerry S.",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/california"
+    },
+    {
+      "id": "cardinal",
+      "name": "Cardinal",
+      "author": "sadsnake1",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/cardinal"
+    },
+    {
+      "id": "cburnett",
+      "name": "Cburnett",
+      "author": "Colin M.L. Burnett",
+      "license": "GPL-2.0-or-later",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/cburnett"
+    },
+    {
+      "id": "merida",
+      "name": "Mérida",
+      "author": "Armando Hernández Marroquín",
+      "license": "GPL-2.0-or-later",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/merida"
+    },
+    {
+      "id": "chessnut",
+      "name": "Chessnut",
+      "author": "Alexis Luengas",
+      "license": "Apache-2.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/chessnut"
+    },
+    {
+      "id": "fresca",
+      "name": "Fresca",
+      "author": "sadsnake1",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/fresca"
+    },
+    {
+      "id": "companion",
+      "name": "Companion",
+      "author": "David L. Brown",
+      "license": "Freeware",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/companion"
+    },
+    {
+      "id": "alpha",
+      "name": "Alpha",
+      "author": "Eric Bentzen",
+      "license": "Uso personal no comercial",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/alpha"
+    },
+    {
+      "id": "tatiana",
+      "name": "Tatiana",
+      "author": "sadsnake1",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/tatiana"
+    },
+    {
+      "id": "gioco",
+      "name": "Gioco",
+      "author": "sadsnake1",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/gioco"
+    },
+    {
+      "id": "icpieces",
+      "name": "IC Pieces",
+      "author": "sadsnake1",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/icpieces"
+    },
+    {
+      "id": "cooke",
+      "name": "Cooke",
+      "author": "fejfar",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/cooke"
+    },
+    {
+      "id": "chessboart",
+      "name": "ChessboArt",
+      "author": "Michał Fudalej",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/chessboart"
+    },
+    {
+      "id": "minimal-warmth",
+      "name": "Minimal Warmth",
+      "author": "blunder_reign",
+      "license": "CC BY-NC-SA 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/minimal-warmth"
+    },
+    {
+      "id": "papercut",
+      "name": "Papercut",
+      "author": "Nikolay Anzarov",
+      "license": "CC BY 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/papercut"
+    },
+    {
+      "id": "leipzig",
+      "name": "Leipzig",
+      "author": "Armando Hernández Marroquín",
+      "license": "Freeware",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/leipzig"
+    },
+    {
+      "id": "kiwen-suwi",
+      "name": "Kiwen Suwi",
+      "author": "neverRare",
+      "license": "CC BY 4.0",
+      "source": "https://github.com/lichess-org/lila/tree/master/public/piece/kiwen-suwi"
+    },
+    {
+      "id": "rhosgfx-outline",
+      "name": "Rhos contorno",
+      "author": "RhosGFX",
+      "license": "CC0-1.0",
+      "source": "https://rhosgfx.itch.io/"
+    },
+    {
+      "id": "rhosgfx-wood-outline",
+      "name": "Rhos madera",
+      "author": "RhosGFX",
+      "license": "CC0-1.0",
+      "source": "https://rhosgfx.itch.io/"
+    }
+  ],
+  "boardThemes": [
+    {
+      "id": "green",
+      "name": "Verde",
+      "surface": {
+        "kind": "colors",
+        "light": "#ebecd0",
+        "dark": "#779556"
+      }
+    },
+    {
+      "id": "brown",
+      "name": "Marrón",
+      "surface": {
+        "kind": "colors",
+        "light": "#f0d9b5",
+        "dark": "#b58863"
+      }
+    },
+    {
+      "id": "blue",
+      "name": "Azul",
+      "surface": {
+        "kind": "colors",
+        "light": "#dee3e6",
+        "dark": "#8ca2ad"
+      }
+    },
+    {
+      "id": "rhosgfx-blue",
+      "name": "Rhos azul",
+      "author": "RhosGFX",
+      "license": "CC0-1.0",
+      "source": "https://rhosgfx.itch.io/",
+      "surface": {
+        "kind": "image",
+        "src": "/themes/boards/rhosgfx-blue.svg",
+        "geometry": {
+          "files": 8,
+          "ranks": 8
+        }
+      }
+    },
+    {
+      "id": "rhosgfx-brown",
+      "name": "Rhos marrón",
+      "author": "RhosGFX",
+      "license": "CC0-1.0",
+      "source": "https://rhosgfx.itch.io/",
+      "surface": {
+        "kind": "image",
+        "src": "/themes/boards/rhosgfx-brown.svg",
+        "geometry": {
+          "files": 8,
+          "ranks": 8
+        }
+      }
+    },
+    {
+      "id": "rhosgfx-green",
+      "name": "Rhos verde",
+      "author": "RhosGFX",
+      "license": "CC0-1.0",
+      "source": "https://rhosgfx.itch.io/",
+      "surface": {
+        "kind": "image",
+        "src": "/themes/boards/rhosgfx-green.svg",
+        "geometry": {
+          "files": 8,
+          "ranks": 8
+        }
+      }
+    }
+  ]
+}

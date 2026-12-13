@@ -2,25 +2,28 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/features/auth/session";
+import { getPreferences } from "@/features/preferences/get";
 import { getProfile } from "@/features/profile/profiles";
-import { LookSection } from "@/features/settings/look-section";
-import { PageShell } from "@/features/shell/page-shell";
-import { getLook } from "@/features/themes/look";
+import { PreferencesSection } from "@/features/settings/preferences-section";
+import { AppShell } from "@/features/shell/app-shell";
 
 export const metadata: Metadata = { title: "Ajustes", robots: { index: false, follow: false } };
 
 export default function SettingsPage() {
   return (
-    <PageShell path="/settings" title="Ajustes" description="Tu cuenta de Chess.">
-      <Suspense>
-        <Settings />
-      </Suspense>
-    </PageShell>
+    <AppShell path="/settings">
+      <main className="mx-auto w-full max-w-[1120px] px-4 py-10 sm:px-8">
+        <h1 className="mb-8 text-[36px] leading-[1.1] font-[750] tracking-[-0.035em] [font-stretch:108%]">Ajustes</h1>
+        <Suspense>
+          <Settings />
+        </Suspense>
+      </main>
+    </AppShell>
   );
 }
 
 async function Settings() {
   const user = await requireUser("/settings");
   if (!(await getProfile(user.id))) redirect("/signup");
-  return <LookSection initial={await getLook()} />;
+  return <PreferencesSection initial={await getPreferences()} />;
 }

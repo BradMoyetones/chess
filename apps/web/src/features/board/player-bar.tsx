@@ -1,0 +1,54 @@
+// Una barra de jugador sobre o bajo el tablero (40 px, como en chess.com): avatar, nombre, rating y las piezas que
+// lleva de ventaja con sus puntos. `active`: le toca mover.
+import type { Color, Material } from "@chess-fw/core";
+import type { ReactNode } from "react";
+import { pieceSrc } from "@/features/themes/catalog";
+import { captured } from "./captured";
+
+export function PlayerBar({ name, rating, avatar, color, material, pieceSet, active, detail }: {
+  name: string;
+  rating?: number | string;
+  avatar: ReactNode;
+  color: Color;
+  material?: Material;
+  pieceSet: string;
+  active?: boolean;
+  /** Texto a la derecha (p. ej. «Pensando…») */
+  detail?: string;
+}) {
+  const up = material ? captured(material, color) : null;
+  const theirs = color === "white" ? "b" : "w";
+  return (
+    <div className="flex h-10 items-center gap-2.5">
+      {avatar}
+      <div className="flex min-w-0 flex-col justify-center">
+        <p className="flex items-baseline gap-1.5 truncate text-sm leading-tight font-semibold">
+          {name}
+          {rating !== undefined && <span className="font-normal text-muted-foreground">({rating})</span>}
+        </p>
+        {up && (up.roles.length > 0 || up.points > 0) && (
+          <p className="flex h-4 items-center">
+            {up.roles.map((role, i) => (
+              <img key={i} src={pieceSrc(pieceSet, theirs, role)} alt="" className="-me-1.5 size-4 first:ms-0" />
+            ))}
+            {up.points > 0 && <span className="ms-2.5 text-xs font-medium text-muted-foreground">+{up.points}</span>}
+          </p>
+        )}
+      </div>
+      {(detail || active) && (
+        <span className={`ms-auto rounded-lg px-2.5 py-1 text-xs font-semibold ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+          {detail ?? "Juega"}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Avatar cuadrado de 40 px para quien no es bot: la inicial del nombre */
+export function InitialAvatar({ name }: { name: string }) {
+  return (
+    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-primary text-base font-extrabold text-primary-foreground">
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}

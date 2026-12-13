@@ -1,9 +1,10 @@
 // Los enlaces de la cabecera y del menú móvil: los mismos en todas las páginas
+// `icon`: el ícono de la barra lateral (nav-icons.tsx)
 export const NAV = [
-  { href: "/play", label: "Jugar" },
-  { href: "/puzzles", label: "Puzzles" },
-  { href: "/analysis", label: "Análisis" },
-  { href: "/editor", label: "Editor" },
+  { href: "/play", label: "Jugar", icon: "play" },
+  { href: "/puzzles", label: "Puzzles", icon: "puzzles" },
+  { href: "/analysis", label: "Análisis", icon: "analysis" },
+  { href: "/editor", label: "Editor", icon: "editor" },
 ] as const;
 
 /** Una fila del menú móvil */

@@ -3,13 +3,16 @@
 // las piezas se arrastran a cualquier casilla. Turno, enroques y FEN al lado; «Analizar» lleva la posición al análisis.
 import { createEditor, type Castling, type Color, type Piece, type Role, type Square } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
-import { Eraser } from "lucide-react";
+import { Eraser, FlipVertical2, PencilRuler } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ChessBoard } from "@/features/board/chess-board";
-import { Choice, Group, Note, Row, Switch } from "@/features/settings/ui";
-import { pieceSetOf, type Look } from "@/features/themes/catalog";
+import type { Preferences } from "@/features/preferences/preferences";
+import { Choice, Note, Switch } from "@/features/settings/ui";
+import { GameLayout } from "@/features/shell/game-layout";
+import { btn, Panel } from "@/features/shell/panel";
+import { pieceSrc } from "@/features/themes/catalog";
 
 const SQUARES = [..."abcdefgh"].flatMap((f) => [..."12345678"].map((r) => f + r));
 const ROLES: readonly Role[] = ["k", "q", "r", "b", "n", "p"];
@@ -29,20 +32,16 @@ const is = (pieces: ReadonlyMap<Square, Piece>, square: Square, color: Color, ro
 
 type Tool = Piece | "erase" | null;
 
-const btn = "inline-flex h-10 items-center justify-center rounded-xl px-3.5 text-sm font-semibold transition disabled:pointer-events-none disabled:opacity-40";
-const ghost = `${btn} bg-(--card-muted) text-foreground hover:bg-foreground/10`;
-const primary = `${btn} bg-primary text-primary-foreground hover:bg-primary/85`;
-const slot = "grid size-11 place-items-center rounded-xl ring-1 ring-(--border) transition hover:bg-foreground/5 aria-pressed:bg-primary/10 aria-pressed:ring-2 aria-pressed:ring-primary";
+const slot = "grid aspect-square place-items-center rounded-xl ring-1 ring-(--border) transition hover:bg-foreground/5 aria-pressed:bg-primary/10 aria-pressed:ring-2 aria-pressed:ring-primary";
 
-export function PositionEditor({ look }: { look: Look }) {
+export function PositionEditor({ prefs }: { prefs: Preferences }) {
   const editor = useGame(() => createEditor());
   const snap = useStore(editor);
   const [tool, setTool] = useState<Tool>(null);
   const [orientation, setOrientation] = useState<Color>("white");
   const [fen, setFen] = useState<string | null>(null); // lo que se escribe en el campo, hasta que se cargue
   const [fenError, setFenError] = useState(false);
-  const set = pieceSetOf(look.pieceSet);
-  const src = (p: Piece) => set.url.replace("{c}", p.color[0]!).replace("{Role}", p.role.toUpperCase());
+  const src = (p: Piece) => pieceSrc(prefs.pieceSet, p.color === "white" ? "w" : "b", p.role);
 
   // Sin herramienta, cualquier pieza va a cualquier casilla
   const dests = useMemo(
@@ -66,58 +65,73 @@ export function PositionEditor({ look }: { look: Look }) {
   };
 
   return (
-    <div className="gap-6 grid lg:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="mx-auto flex w-full max-w-[min(100%,calc(100dvh-290px))] min-w-[280px] flex-col gap-3">
-        <Palette color="black" tool={tool} onTool={setTool} src={src} />
-        <ChessBoard look={look} pieces={snap.pieces} dests={dests} onMove={move} onSquareClick={place} orientation={orientation} />
-        <Palette color="white" tool={tool} onTool={setTool} src={src} />
-      </div>
-
-      <aside className="flex min-w-0 flex-col gap-4">
-        <Group>
-          <Row title="Juegan">
+    <GameLayout
+      outside={prefs.coordinates === "outside"}
+      board={<ChessBoard prefs={prefs} pieces={snap.pieces} dests={dests} onMove={move} onSquareClick={place} orientation={orientation} />}
+      panel={
+        <Panel
+          icon={PencilRuler}
+          title="Editor"
+          footer={
+            <>
+              {snap.valid.ok ? (
+                <Link href={`/analysis?fen=${encodeURIComponent(snap.fen)}`} className={btn.big}>Analizar</Link>
+              ) : (
+                <span aria-disabled className={`${btn.big} pointer-events-none opacity-40`}>Analizar</span>
+              )}
+              <div className="flex gap-2">
+                <button type="button" className={`${btn.ghost} flex-1`} onClick={() => editor.reset()}>Inicial</button>
+                <button type="button" className={`${btn.ghost} flex-1`} onClick={() => editor.clear()}>Vaciar</button>
+                <button type="button" aria-label="Girar tablero" className={`${btn.ghost} flex-1`} onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}>
+                  <FlipVertical2 className="size-4" aria-hidden /> Girar
+                </button>
+              </div>
+            </>
+          }
+        >
+          <section className="flex flex-col gap-2 border-b border-(--border) p-4" aria-label="Piezas">
+            <p className="text-sm text-muted-foreground">{tool ? "Toca una casilla para poner o borrar." : "Elige una pieza, o arrastra las del tablero."}</p>
+            <Palette color="white" tool={tool} onTool={setTool} src={src} />
+            <Palette color="black" tool={tool} onTool={setTool} src={src} />
+          </section>
+          <section className="flex items-center justify-between gap-4 border-b border-(--border) p-4">
+            <p className="text-sm font-medium">Juegan</p>
             <Choice value={snap.turn} options={TURNS} label="Turno" onChange={(t) => editor.setTurn(t)} />
-          </Row>
-          {CASTLING.map((c) => {
-            const possible = is(snap.pieces, c.king, c.color, "k") && is(snap.pieces, c.rook, c.color, "r");
-            return (
-              <Row key={c.key} title={c.label}>
-                <Switch checked={possible && snap.castling[c.key]} disabled={!possible} label={c.label} onChange={(v) => editor.setCastling({ [c.key]: v })} />
-              </Row>
-            );
-          })}
-          <Row title="FEN" stack>
+          </section>
+          <section className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-(--border) p-4" aria-label="Enroques">
+            {CASTLING.map((c) => {
+              const possible = is(snap.pieces, c.king, c.color, "k") && is(snap.pieces, c.rook, c.color, "r");
+              return (
+                <label key={c.key} className="flex items-center justify-between gap-3 text-sm">
+                  {c.label}
+                  <Switch checked={possible && snap.castling[c.key]} disabled={!possible} label={c.label} onChange={(v) => editor.setCastling({ [c.key]: v })} />
+                </label>
+              );
+            })}
+          </section>
+          <section className="flex flex-col gap-2 p-4" aria-label="FEN">
+            <p className="text-sm font-medium">FEN</p>
             <div className="flex gap-2">
               <Input value={fen ?? snap.fen} onChange={(e) => { setFen(e.target.value); setFenError(false); }} onKeyDown={(e) => e.key === "Enter" && loadFen()} spellCheck={false} aria-label="FEN" className="font-mono text-xs" />
-              <button type="button" className={ghost} disabled={fen === null} onClick={loadFen}>Cargar</button>
+              <button type="button" className={btn.ghost} disabled={fen === null} onClick={loadFen}>Cargar</button>
             </div>
             {fenError ? <Note tone="error">Ese FEN no es válido.</Note> : !snap.valid.ok && <Note tone="error">Posición no válida: {snap.valid.error}</Note>}
-          </Row>
-        </Group>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={ghost} onClick={() => editor.reset()}>Inicial</button>
-          <button type="button" className={ghost} onClick={() => editor.clear()}>Vaciar</button>
-          <button type="button" className={ghost} onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}>Girar</button>
-          {snap.valid.ok ? (
-            <Link href={`/analysis?fen=${encodeURIComponent(snap.fen)}`} className={primary}>Analizar</Link>
-          ) : (
-            <span aria-disabled className={`${primary} pointer-events-none opacity-40`}>Analizar</span>
-          )}
-        </div>
-      </aside>
-    </div>
+          </section>
+        </Panel>
+      }
+    />
   );
 }
 
 function Palette({ color, tool, onTool, src }: { color: Color; tool: Tool; onTool: (t: Tool) => void; src: (p: Piece) => string }) {
   const names: Record<string, string> = { k: "rey", q: "dama", r: "torre", b: "alfil", n: "caballo", p: "peón" };
   return (
-    <div role="toolbar" aria-label={color === "white" ? "Piezas blancas" : "Piezas negras"} className="flex flex-wrap gap-1.5">
+    <div role="toolbar" aria-label={color === "white" ? "Piezas blancas" : "Piezas negras"} className="grid grid-cols-7 gap-1.5">
       {ROLES.map((role) => {
         const on = tool !== null && tool !== "erase" && tool.color === color && tool.role === role;
         return (
           <button key={role} type="button" aria-pressed={on} aria-label={`${names[role]} ${color === "white" ? "blanco" : "negro"}`} className={slot} onClick={() => onTool(on ? null : { color, role })}>
-            <img src={src({ color, role })} alt="" className="size-8" draggable={false} />
+            <img src={src({ color, role })} alt="" className="size-[80%]" draggable={false} />
           </button>
         );
       })}

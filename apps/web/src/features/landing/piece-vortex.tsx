@@ -13,9 +13,10 @@ import { useEffect, useRef } from "react";
 import { PIECE_SETS } from "@/features/themes/catalog";
 
 const ROLES = ["K", "Q", "R", "B", "N", "P"] as const;
-// Las piezas de todos los sets, blancas y negras alternadas: cada una una sola vez en escena (Koma pone 20 en escritorio)
+// Las piezas de los dos primeros sets del catálogo, blancas y negras alternadas: 24, cada una una sola vez en escena
+// (Koma pone 20 en escritorio)
 const PIECES = ROLES.flatMap((role) =>
-  PIECE_SETS.flatMap((set) => (["w", "b"] as const).map((c) => ({ id: `${set.id}-${c}${role}`, src: set.url.replace("{c}", c).replace("{Role}", role) }))),
+  PIECE_SETS.slice(0, 2).flatMap((set) => (["w", "b"] as const).map((c) => ({ id: `${set.id}-${c}${role}`, src: set.url.replace("{c}", c).replace("{Role}", role) }))),
 );
 
 /** Perfiles (valores por defecto de ArtCraft; el móvil tiene brazos más rectos y menos baldosas) */

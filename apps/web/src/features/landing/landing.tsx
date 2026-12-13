@@ -5,14 +5,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BotAvatar } from "@/features/bots/bot-avatar";
 import { BOTS, type Bot } from "@/features/bots/bots";
-import { BOARD_THEMES, DEFAULT_LOOK, pieceSetOf } from "@/features/themes/catalog";
+import { BOARD_THEMES, DEFAULT_PIECE_SET, pieceSrc as setPieceSrc } from "@/features/themes/catalog";
 import { BackToTop } from "@/features/shell/back-to-top";
 import { SiteFooter } from "@/features/shell/site-footer";
 import { reveal, SiteHeader } from "@/features/shell/site-header";
 import { PieceVortex } from "./piece-vortex";
 import { SmoothScroll } from "./smooth-scroll";
 
-const pieceSrc = (c: "w" | "b", role: string) => pieceSetOf(DEFAULT_LOOK.pieceSet).url.replace("{c}", c).replace("{Role}", role);
+const pieceSrc = (c: "w" | "b", role: string) => setPieceSrc(DEFAULT_PIECE_SET, c, role);
 const bot = (name: string) => BOTS.find((b) => b.name === name)!;
 
 export function Landing() {

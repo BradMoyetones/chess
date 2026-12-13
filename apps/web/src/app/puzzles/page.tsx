@@ -4,8 +4,8 @@ import { getUser } from "@/features/auth/session";
 import { getProfile } from "@/features/profile/profiles";
 import { PuzzleBoard } from "@/features/puzzles/puzzle-board";
 import { nextPuzzle } from "@/features/puzzles/puzzles";
-import { PageShell } from "@/features/shell/page-shell";
-import { getLook } from "@/features/themes/look";
+import { getPreferences } from "@/features/preferences/get";
+import { AppShell } from "@/features/shell/app-shell";
 
 export const metadata: Metadata = { title: "Puzzles", description: "Puzzles de la base abierta de Lichess, elegidos según tu rating." };
 
@@ -13,11 +13,11 @@ const GUEST_RATING = 1500;
 
 export default function PuzzlesPage() {
   return (
-    <PageShell path="/puzzles" title="Puzzles" board>
+    <AppShell path="/puzzles">
       <Suspense>
         <Puzzle />
       </Suspense>
-    </PageShell>
+    </AppShell>
   );
 }
 
@@ -26,7 +26,7 @@ async function Puzzle() {
   const profile = user && (await getProfile(user.id));
   const rating = profile?.puzzleRating ?? GUEST_RATING;
   const p = await nextPuzzle(profile ? profile.userId : null, rating);
-  if (!p) return <p className="text-muted-foreground">Todavía no hay puzzles cargados.</p>;
+  if (!p) return <p className="p-8 text-muted-foreground">Todavía no hay puzzles cargados.</p>;
   // key: «Siguiente» refresca la página y llega otro puzzle, que monta un tablero nuevo
-  return <PuzzleBoard key={p.id} data={{ id: p.id, fen: p.fen, moves: p.moves, rating: p.rating }} look={await getLook()} rating={rating} signedIn={!!profile} />;
+  return <PuzzleBoard key={p.id} data={{ id: p.id, fen: p.fen, moves: p.moves, rating: p.rating }} prefs={await getPreferences()} rating={rating} signedIn={!!profile} />;
 }

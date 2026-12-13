@@ -6,18 +6,17 @@ import { useGame, useStore } from "@chess-fw/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Lightbulb, Puzzle as PuzzleIcon } from "lucide-react";
 import { ChessBoard } from "@/features/board/chess-board";
+import type { Preferences } from "@/features/preferences/preferences";
 import { Note } from "@/features/settings/ui";
-import type { Look } from "@/features/themes/catalog";
+import { GameLayout } from "@/features/shell/game-layout";
+import { btn, Panel } from "@/features/shell/panel";
 import { recordAttempt } from "./actions";
-
-const btn = "inline-flex h-10 items-center justify-center rounded-xl px-3.5 text-sm font-semibold transition disabled:pointer-events-none disabled:opacity-40";
-const ghost = `${btn} bg-(--card-muted) text-foreground hover:bg-foreground/10`;
-const primary = `${btn} bg-primary text-primary-foreground hover:bg-primary/85`;
 
 export type PuzzleData = { id: string; fen: string; moves: string; rating: number };
 
-export function PuzzleBoard({ data, look, rating: initialRating, signedIn }: { data: PuzzleData; look: Look; rating: number; signedIn: boolean }) {
+export function PuzzleBoard({ data, prefs, rating: initialRating, signedIn }: { data: PuzzleData; prefs: Preferences; rating: number; signedIn: boolean }) {
   const router = useRouter();
   const puzzle = useGame(() => createPuzzle({ fen: data.fen, moves: data.moves.split(" ") }));
   const color = useStore(puzzle, (s) => s.color);
@@ -52,46 +51,54 @@ export function PuzzleBoard({ data, look, rating: initialRating, signedIn }: { d
     record(false);
   };
   const solved = status === "solved";
-  const side = color === "white" ? "blancas" : "negras";
+  const title = solved ? (failed || helped ? "Resuelto, con ayuda" : "¡Resuelto!") : wrong ? "Esa no es" : `Juegan ${color === "white" ? "blancas" : "negras"}`;
+  const sub = solved ? `Puzzle de ${data.rating}.` : wrong ? "Prueba otra jugada." : "Encuentra la mejor jugada.";
 
   return (
-    <div className="gap-6 grid lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="mx-auto w-full max-w-[min(100%,calc(100dvh-200px))] min-w-[280px]">
-        <ChessBoard look={look} store={puzzle} orientation={color} shapes={hint} />
-      </div>
-
-      <aside className="flex min-w-0 flex-col gap-4 rounded-[24px] bg-card p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/6 dark:ring-white/10">
-        <div role="status">
-          <p className="text-xl font-extrabold tracking-[-0.02em]">
-            {solved ? (failed || helped ? "Resuelto, con ayuda" : "¡Resuelto!") : wrong ? "Esa no es" : `Juegan ${side}`}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {solved ? `Puzzle de ${data.rating}.` : wrong ? "Prueba otra jugada." : "Encuentra la mejor jugada."}
-          </p>
-        </div>
-
-        <div className="flex items-baseline gap-2">
-          <span className="text-4xl font-extrabold tracking-[-0.04em]">{rating.value}</span>
-          {rating.delta !== 0 && (
-            <span className={`text-sm font-semibold ${rating.delta > 0 ? "text-emerald-500" : "text-destructive"}`}>
-              {rating.delta > 0 ? `+${rating.delta}` : rating.delta}
-            </span>
-          )}
-        </div>
-        {!signedIn && (
-          <Note>
-            <Link href="/login?next=/puzzles" className="font-medium text-foreground underline underline-offset-4">Entra</Link> para guardar tu rating.
-          </Note>
-        )}
-
-        <div className="mt-auto flex flex-wrap gap-2">
-          {!solved && <button type="button" className={ghost} onClick={showHint}>Pista</button>}
-          <Link href={`/analysis?fen=${encodeURIComponent(data.fen)}`} className={ghost}>Analizar</Link>
-          <button type="button" className={solved ? primary : ghost} onClick={() => router.refresh()}>
-            {solved ? "Siguiente" : "Saltar"}
-          </button>
-        </div>
-      </aside>
-    </div>
+    <GameLayout
+      outside={prefs.coordinates === "outside"}
+      board={<ChessBoard prefs={prefs} store={puzzle} orientation={color} shapes={hint} />}
+      panel={
+        <Panel
+          icon={PuzzleIcon}
+          title="Puzzles"
+          footer={
+            <>
+              {solved ? (
+                <button type="button" className={btn.big} onClick={() => router.refresh()}>Siguiente</button>
+              ) : (
+                <button type="button" className={btn.big} onClick={showHint}><Lightbulb className="size-5" aria-hidden /> Pista</button>
+              )}
+              <div className="flex gap-2">
+                {!solved && <button type="button" className={`${btn.ghost} flex-1`} onClick={() => router.refresh()}>Saltar</button>}
+                <Link href={`/analysis?fen=${encodeURIComponent(data.fen)}`} className={`${btn.ghost} flex-1`}>Analizar</Link>
+              </div>
+            </>
+          }
+        >
+          <div role="status" className="flex items-center gap-3 border-b border-(--border) p-4">
+            <span aria-hidden className={`size-9 shrink-0 rounded-lg ring-1 ring-black/10 dark:ring-white/15 ${color === "white" ? "bg-white" : "bg-neutral-900"} ${solved ? "bg-emerald-500!" : wrong ? "bg-destructive!" : ""}`} />
+            <div>
+              <p className="text-lg leading-tight font-extrabold tracking-[-0.02em]">{title}</p>
+              <p className="text-sm text-muted-foreground">{sub}</p>
+            </div>
+          </div>
+          <div className="p-4">
+            <p className="text-sm font-medium text-muted-foreground">Tu rating</p>
+            <p className="mt-1 flex items-baseline gap-2">
+              <span className="text-4xl font-extrabold tracking-[-0.04em]">{rating.value}</span>
+              {rating.delta !== 0 && (
+                <span className={`text-sm font-semibold ${rating.delta > 0 ? "text-emerald-500" : "text-destructive"}`}>{rating.delta > 0 ? `+${rating.delta}` : rating.delta}</span>
+              )}
+            </p>
+            {!signedIn && (
+              <Note>
+                <Link href="/login?next=/puzzles" className="font-medium text-foreground underline underline-offset-4">Entra</Link> para guardar tu rating.
+              </Note>
+            )}
+          </div>
+        </Panel>
+      }
+    />
   );
 }
