@@ -378,6 +378,10 @@ Cada fase termina con todo verde (`pnpm build && pnpm test`) y un commit por pas
    - rating de puzzles del jugador.
 
 ### Fase 4: Partidas en vivo
+Decidido con Brad (2026-12-13): `ws` con protocolo propio; cada jugada se guarda mientras se juega (la partida sobrevive a un reinicio o despliegue de `realtime`); ritmos de la rejilla de chess.com (1+0, 3+0, 3+2, 5+0, 10+0, 15+10, 30+0) con o sin rating; en esta fase se juega **retando por enlace** («Jugar con un amigo»), el emparejamiento automático es de la Fase 5. Ticket de entrada firmado con `node:crypto` (sin dependencias). Glicko‑2 propio desde el paper. Sonidos que faltan (notificación y poco tiempo) por el mismo método que el pack de madera.
+
+Orden: 4.1 contracts + ticket · 4.2 actor, jugadas, reloj y finales con tests de dos clientes simulados · 4.3 lag, aborto, reconexión por versión, espectadores · 4.4 tablas `game` y `rating`, Glicko‑2, guardado por jugada y al final · 4.5 web: reto por enlace, `/game/[id]`, sonidos · 4.6 prueba real: dos ventanas de prueba con dos cuentas, Brad en una y Claude en la otra, hasta un mate.
+
 1. `contracts` reescrito con zod; quitar la dependencia de `db`.
 2. `apps/realtime`: ticket JWT, actor por partida, validación de jugadas con `core`, reloj autoritativo con compensación de lag, rendición/tablas/aborto/revancha, reconexión con eventos versionados y espectadores.
 3. Persistir al terminar, en una transacción: partida (UCI + relojes + ratings antes y después) y nuevos ratings.
@@ -422,7 +426,7 @@ Cada fase termina con todo verde (`pnpm build && pnpm test`) y un commit por pas
 
 1. **Nombre y dominio** del sitio.
 2. **Nombre npm:** ¿se mantiene `@chess-fw/*`?
-3. **Transporte realtime:** recomiendo `ws` + protocolo propio versionado. La alternativa es Socket.IO, que trae reconexión y salas hechas, pero usa su propio protocolo y pesa más.
+3. ~~Transporte realtime~~ **Decidido (2026-12-13):** `ws` + protocolo propio versionado.
 4. ~~Assets~~ **Decidido:** Rhos contorno (por defecto) y Rhos madera contorno, con temas como datos (§2.8). Falta elegir el pack de sonidos.
 
 ---
