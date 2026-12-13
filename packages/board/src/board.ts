@@ -30,6 +30,8 @@ export interface BoardOptions {
   readonly onPremove?: (move: MoveInput) => void
   readonly onPremoveCancel?: () => void
   readonly onShapesChange?: (shapes: readonly Shape[]) => void
+  /** Every click or keyboard press on a square, before the board handles it (editors place pieces with it). */
+  readonly onSquareClick?: (square: Square) => void
 }
 
 export interface Board {
@@ -47,7 +49,7 @@ let boards = 0
 
 export function createBoard(container: HTMLElement, initial: BoardOptions): Board {
   const uid = `cfw${++boards}`
-  let o: Required<Omit<BoardOptions, 'theme' | 'onMove' | 'onPremove' | 'onPremoveCancel' | 'onShapesChange'>> & BoardOptions = {
+  let o: Required<Omit<BoardOptions, 'theme' | 'onMove' | 'onPremove' | 'onPremoveCancel' | 'onShapesChange' | 'onSquareClick'>> & BoardOptions = {
     theme: DEFAULT_THEME,
     geometry: STANDARD,
     orientation: 'white',
@@ -271,6 +273,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
 
   // A click (pointer or keyboard) on a square.
   function press(sq: Square | null): void {
+    if (sq) o.onSquareClick?.(sq)
     if (selected && sq && destsFrom(selected).includes(sq)) return attempt(selected, sq)
     if (sq && (o.dests?.has(sq) || o.premoveDests?.has(sq))) selected = sq
     else {
