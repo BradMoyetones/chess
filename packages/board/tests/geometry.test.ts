@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Piece } from '@chess-fw/core'
-import { arrowPath, reconcile, screenOf, squareAtScreen, STANDARD, type Placed } from '../src/geometry'
+import { arrowShape, DEFAULT_ARROW, reconcile, screenOf, squareAtScreen, STANDARD, type Placed } from '../src/geometry'
 import { pieceUrl } from '../src/theme'
 
 const N: Piece = { color: 'white', role: 'n' }
@@ -47,9 +47,23 @@ describe('reconcile', () => {
 })
 
 describe('arrows', () => {
-  it('bends knight jumps into an L', () => {
-    expect(arrowPath([6, 7], [5, 5])).toMatch(/^M6.5 7.5L6.5 5.5L/)
-    expect(arrowPath([0, 0], [0, 3]).match(/L/g)).toHaveLength(1)
+  const points = (d: string) => d.slice(1, -1).split('L').map(p => p.split(' ').map(Number))
+
+  it('draws a straight arrow as one shape whose tip is the target center', () => {
+    const pts = points(arrowShape([0, 0], [0, 3]))
+    expect(pts).toHaveLength(7)
+    expect(pts[3]).toEqual([0.5, 3.5])
+    // The tail starts away from the origin center, along the arrow
+    expect(pts[0]![1]).toBeCloseTo(0.5 + DEFAULT_ARROW.start)
+  })
+
+  it('bends knight jumps into an L, long leg first', () => {
+    const pts = points(arrowShape([6, 7], [5, 5]))
+    expect(pts).toHaveLength(9)
+    expect(pts[4]).toEqual([5.5, 5.5])
+    // Two ranks up first: the outline bends around (6.5, 5.5)
+    expect(Math.abs(pts[1]![0]! - 6.5)).toBeCloseTo(DEFAULT_ARROW.width / 2)
+    expect(Math.abs(pts[1]![1]! - 5.5)).toBeCloseTo(DEFAULT_ARROW.width / 2)
   })
 })
 

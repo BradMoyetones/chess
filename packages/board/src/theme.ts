@@ -1,4 +1,5 @@
 import type { Geometry, Piece } from '@chess-fw/core'
+import { DEFAULT_ARROW, type ArrowStyle } from './geometry'
 
 /** Colors for everything drawn over the squares. Any CSS color. */
 export interface Overlays {
@@ -8,10 +9,18 @@ export interface Overlays {
   readonly check?: string
   readonly premove?: string
   readonly cursor?: string
+  /** Outline of the square under a dragged piece. */
+  readonly hover?: string
+  /** Coordinates on light and dark squares. Plain-color boards default to the other square's color. */
   readonly coordLight?: string
   readonly coordDark?: string
-  /** Arrow and circle colors by brush letter, as in PGN `[%cal]` (G, R, B, Y). */
+  /** Coordinates drawn outside the board. */
+  readonly coordOutside?: string
+  /** Arrow and square-highlight colors by brush letter, as in PGN `[%cal]`/`[%csl]` (G, R, B, Y). */
   readonly brushes?: Readonly<Record<string, string>>
+  /** Opacity of arrows and highlighted squares. */
+  readonly shapeOpacity?: number
+  readonly arrow?: Partial<ArrowStyle>
 }
 
 /** A board look, as plain data (JSON-serializable). */
@@ -49,17 +58,21 @@ export const DEFAULT_THEME: BoardTheme = {
   surface: { kind: 'colors', light: '#f2e6cf', dark: '#c49a6c' },
 }
 
-const DEFAULT_OVERLAYS: Required<Omit<Overlays, 'brushes'>> & { brushes: Record<string, string> } = {
-  lastMove: 'rgb(155 199 0 / 0.41)',
-  selected: 'rgb(20 85 30 / 0.5)',
-  dest: 'rgb(20 85 30 / 0.5)',
+// The marks of chess.com-style boards: yellow last move and selection, soft dots, red premoves, orange arrows.
+const DEFAULT_OVERLAYS = {
+  lastMove: 'rgb(255 255 51 / 0.5)',
+  selected: 'rgb(255 255 51 / 0.5)',
+  dest: 'rgb(0 0 0 / 0.14)',
   check: 'rgb(255 0 0 / 0.75)',
-  premove: 'rgb(20 30 85 / 0.5)',
+  premove: 'rgb(244 63 94 / 0.5)',
   cursor: 'rgb(0 120 255 / 0.9)',
+  hover: 'rgb(255 255 255 / 0.7)',
   coordLight: 'rgb(0 0 0 / 0.55)',
   coordDark: 'rgb(255 255 255 / 0.8)',
-  brushes: { G: '#15781b', R: '#882020', B: '#003088', Y: '#e68f00' },
-}
+  coordOutside: 'currentColor',
+} satisfies Omit<Overlays, 'brushes' | 'arrow' | 'shapeOpacity'>
+
+const DEFAULT_BRUSHES: Record<string, string> = { Y: 'rgb(255 170 0)', G: 'rgb(150 190 70)', R: 'rgb(235 97 80)', B: 'rgb(82 176 220)' }
 
 export function pieceUrl(set: PieceSet, piece: Piece): string {
   if (set.roles && !set.roles.includes(piece.role) && set.fallback) return pieceUrl(set.fallback, piece)
@@ -70,15 +83,19 @@ export function pieceUrl(set: PieceSet, piece: Piece): string {
     .replaceAll('{Role}', piece.role.toUpperCase())
 }
 
-export const brushes = (theme: BoardTheme): Record<string, string> => ({ ...DEFAULT_OVERLAYS.brushes, ...theme.overlays?.brushes })
+export const brushes = (theme: BoardTheme): Record<string, string> => ({ ...DEFAULT_BRUSHES, ...theme.overlays?.brushes })
+export const arrowStyle = (theme: BoardTheme): ArrowStyle => ({ ...DEFAULT_ARROW, ...theme.overlays?.arrow })
+export const shapeOpacity = (theme: BoardTheme): number => theme.overlays?.shapeOpacity ?? 0.8
 
 const css = (url: string) => `url("${url.replace(/["\\]/g, '\\$&')}")`
 
 /** Paints the surface and sets the overlay colors as CSS variables on the board element. */
 export function applyTheme(el: HTMLElement, tiles: HTMLElement, theme: BoardTheme, g: Geometry): void {
-  const o = { ...DEFAULT_OVERLAYS, ...theme.overlays }
-  for (const [k, v] of Object.entries(o)) if (typeof v === 'string') el.style.setProperty(`--cfw-${k}`, v)
   let s = theme.surface
+  // Coordinates read best in the other square's color, as on chess.com
+  const coords = s.kind === 'colors' ? { coordLight: s.dark, coordDark: s.light } : {}
+  const o = { ...DEFAULT_OVERLAYS, ...coords, ...theme.overlays }
+  for (const [k, v] of Object.entries(o)) if (typeof v === 'string') el.style.setProperty(`--cfw-${k}`, v)
   // A picture made for another board size would misplace the squares: use plain colors instead.
   if (s.kind === 'image' && (s.geometry.files !== g.files || s.geometry.ranks !== g.ranks)) s = DEFAULT_THEME.surface as typeof s
   el.style.background = ''

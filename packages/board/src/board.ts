@@ -1,6 +1,6 @@
 import type { Color, Geometry, MoveInput, Piece, Shape, Square } from '@chess-fw/core'
-import { arrowPath, coordsOf, isLight, reconcile, screenOf, squareAtScreen, STANDARD, type Placed } from './geometry'
-import { applyTheme, brushes, DEFAULT_THEME, pieceUrl, type BoardTheme, type PieceSet } from './theme'
+import { arrowShape, coordsOf, isLight, reconcile, screenOf, squareAtScreen, STANDARD, type Placed } from './geometry'
+import { applyTheme, arrowStyle, brushes, DEFAULT_THEME, pieceUrl, shapeOpacity, type BoardTheme, type PieceSet } from './theme'
 
 type Dests = ReadonlyMap<Square, readonly Square[]>
 
@@ -19,7 +19,9 @@ export interface BoardOptions {
   readonly check?: Square | null
   /** Arrows and circles from the app (analysis, hints). Users draw their own with right-click. */
   readonly shapes?: readonly Shape[]
-  readonly coordinates?: boolean
+  /** Files and ranks on two edges: inside the corner squares (true or 'inside'), around the board ('outside', the
+   *  host leaves room for them) or none (false). */
+  readonly coordinates?: boolean | 'inside' | 'outside'
   /** Move animation in ms. 0 turns it off; it is always off under prefers-reduced-motion. */
   readonly animation?: number
   /** Promotion choices, in order. */
@@ -46,6 +48,8 @@ const defaultDescribe = (square: Square, piece: Piece | undefined) =>
   piece ? `${square}, ${piece.color} ${ROLE_NAMES[piece.role] ?? piece.role}` : `${square}, empty`
 
 let boards = 0
+const ARROW = 'Y'
+const SQUARE = 'R'
 
 export function createBoard(container: HTMLElement, initial: BoardOptions): Board {
   const uid = `cfw${++boards}`
@@ -81,8 +85,13 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   }
   const tiles = layer(0)
   const marks = layer(1)
-  const coords = layer(2)
-  const piecesLayer = layer(3)
+  // Highlighted squares sit under the pieces, like chess.com; arrows go over them
+  const under = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  under.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1'
+  el.append(under)
+  const piecesLayer = layer(2)
+  // Above the pieces, like lichess: large sets would otherwise hide the corner labels
+  const coords = layer(3)
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'
   el.append(svg)
@@ -102,7 +111,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   let selected: Square | null = null
   let drag: { from: Square; node: HTMLElement; x: number; y: number; moved: boolean; wasSelected: boolean } | null = null
   let userShapes: Shape[] = []
-  let drawing: { orig: Square; dest: Square | null; brush: string } | null = null
+  let drawing: { orig: Square; dest: Square | null; brush: string | null } | null = null
+  let hover: Square | null = null
   let cursor: Square | null = null
   let keyboard = false
   let promotion: { from: Square; to: Square } | null = null
@@ -133,19 +143,30 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     coords.replaceChildren()
     if (!o.coordinates) return
     const { files, ranks } = g()
+    const outside = o.coordinates === 'outside'
+    const font = 'font:600 clamp(8px,2.1cqi,15px)/1 system-ui,sans-serif'
     const label = (sq: Square, text: string, corner: string) => {
       const s = document.createElement('div')
       s.textContent = text
-      s.style.cssText = `position:absolute;${box(sq)};display:flex;${corner};padding:1.5%;box-sizing:border-box;font:600 clamp(8px,2.1cqi,15px)/1 system-ui,sans-serif;color:var(--cfw-${isLight(sq) ? 'coordLight' : 'coordDark'})`
+      s.style.cssText = `position:absolute;${box(sq)};display:flex;${corner};padding:1.5%;box-sizing:border-box;${font};color:var(--cfw-${isLight(sq) ? 'coordLight' : 'coordDark'})`
+      coords.append(s)
+    }
+    // Outside: letters under the board and numbers to its left, centered on their file or rank
+    const edge = (style: string, text: string) => {
+      const s = document.createElement('div')
+      s.textContent = text
+      s.style.cssText = `position:absolute;display:flex;align-items:center;justify-content:center;${style};${font};color:var(--cfw-coordOutside);opacity:0.7`
       coords.append(s)
     }
     for (let x = 0; x < files; x++) {
       const sq = squareAtScreen(x, ranks - 1, o.orientation, g())!
-      label(sq, sq[0]!, 'align-items:flex-end;justify-content:flex-end')
+      if (outside) edge(`left:${(x * 100) / files}%;width:${100 / files}%;top:100%;height:4cqi`, sq[0]!)
+      else label(sq, sq[0]!, 'align-items:flex-end;justify-content:flex-end')
     }
     for (let y = 0; y < ranks; y++) {
       const sq = squareAtScreen(0, y, o.orientation, g())!
-      label(sq, sq.slice(1), 'align-items:flex-start;justify-content:flex-start')
+      if (outside) edge(`top:${(y * 100) / ranks}%;height:${100 / ranks}%;right:100%;width:4cqi`, sq.slice(1))
+      else label(sq, sq.slice(1), 'align-items:flex-start;justify-content:flex-start')
     }
   }
 
@@ -185,36 +206,39 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   function drawMarks(): void {
     const parts: string[] = []
     const mark = (sq: Square, style: string) => parts.push(`<div style="position:absolute;${box(sq)};${style}"></div>`)
-    if (o.lastMove) for (const sq of [o.lastMove.from, o.lastMove.to]) mark(sq, 'background:var(--cfw-lastMove)')
+    const last = o.lastMove ? [o.lastMove.from, o.lastMove.to] : []
+    for (const sq of last) mark(sq, 'background:var(--cfw-lastMove)')
     for (const p of o.premoves) for (const sq of [p.from, p.to]) mark(sq, 'background:var(--cfw-premove)')
     if (o.check) mark(o.check, 'background:radial-gradient(ellipse at center,var(--cfw-check) 0%,transparent 70%)')
-    if (selected) mark(selected, 'background:var(--cfw-selected)')
+    // Selecting a square of the last move does not stack a second yellow on it
+    if (selected && !last.includes(selected)) mark(selected, 'background:var(--cfw-selected)')
     for (const sq of destsFrom(selected))
       mark(sq, o.pieces.has(sq)
-        ? 'background:radial-gradient(transparent 0 79%,var(--cfw-dest) 80%)'
-        : 'background:radial-gradient(var(--cfw-dest) 0 19%,transparent 20%)')
+        ? 'background:radial-gradient(circle closest-side,transparent 0 84%,var(--cfw-dest) 85% 100%,transparent 101%)'
+        : 'background:radial-gradient(circle closest-side,var(--cfw-dest) 0 32%,transparent 33%)')
+    if (hover && drag?.moved) mark(hover, 'box-shadow:inset 0 0 0 0.66cqi var(--cfw-hover)')
     if (cursor && keyboard && document.activeElement === el) mark(cursor, 'box-shadow:inset 0 0 0 3px var(--cfw-cursor)')
     marks.innerHTML = parts.join('')
   }
 
   function drawShapes(): void {
-    const colors = brushes(o.theme ?? DEFAULT_THEME)
-    const all = [...o.shapes, ...userShapes, ...(drawing?.dest ? [{ orig: drawing.orig, dest: drawing.dest, brush: drawing.brush }] : [])]
-    const defs = Object.entries(colors)
-      .map(([b, c]) => `<marker id="${uid}-${b}" orient="auto" markerWidth="4" markerHeight="4" refX="2.05" refY="2"><path d="M0,0V4L3,2Z" fill="${c}"/></marker>`)
-      .join('')
-    const body = all
-      .map(s => {
-        const color = colors[s.brush] ?? colors.G!
-        const from = screenOf(s.orig, o.orientation, g())
-        if (!s.dest || s.dest === s.orig)
-          return `<circle cx="${from[0] + 0.5}" cy="${from[1] + 0.5}" r="0.45" fill="none" stroke="${color}" stroke-width="0.07" opacity="0.8"/>`
-        const d = arrowPath(from, screenOf(s.dest, o.orientation, g()))
-        return `<path d="${d}" fill="none" stroke="${color}" stroke-width="0.15" stroke-linejoin="round" opacity="0.8" marker-end="url(#${uid}-${s.brush in colors ? s.brush : 'G'})"/>`
-      })
-      .join('')
-    svg.setAttribute('viewBox', `0 0 ${g().files} ${g().ranks}`)
-    svg.innerHTML = `<defs>${defs}</defs>${body}`
+    const theme = o.theme ?? DEFAULT_THEME
+    const colors = brushes(theme)
+    const style = arrowStyle(theme)
+    const opacity = shapeOpacity(theme)
+    const preview = drawing?.dest && drawing.dest !== drawing.orig ? [{ orig: drawing.orig, dest: drawing.dest, brush: drawing.brush ?? ARROW }] : []
+    const all = [...o.shapes, ...userShapes, ...preview]
+    const squares = all.filter(s => !s.dest || s.dest === s.orig)
+    const arrows = all.filter(s => s.dest && s.dest !== s.orig)
+    const color = (s: Shape) => colors[s.brush] ?? colors[ARROW]!
+    const viewBox = `0 0 ${g().files} ${g().ranks}`
+    under.setAttribute('viewBox', viewBox)
+    under.innerHTML = squares.map(s => {
+      const [x, y] = screenOf(s.orig, o.orientation, g())
+      return `<rect x="${x}" y="${y}" width="1" height="1" fill="${color(s)}" opacity="${opacity}"/>`
+    }).join('')
+    svg.setAttribute('viewBox', viewBox)
+    svg.innerHTML = arrows.map(s => `<path d="${arrowShape(screenOf(s.orig, o.orientation, g()), screenOf(s.dest!, o.orientation, g()), style)}" fill="${color(s)}" opacity="${opacity}"/>`).join('')
   }
 
   function drawPromotion(): void {
@@ -283,7 +307,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     drawMarks()
   }
 
-  const brushOf = (e: PointerEvent) => (e.shiftKey && e.altKey ? 'Y' : e.shiftKey ? 'R' : e.altKey ? 'B' : 'G')
+  // Right-click: orange arrows and red squares by default; Shift green, Ctrl red, Alt blue
+  const brushOf = (e: PointerEvent): string | null => (e.shiftKey ? 'G' : e.ctrlKey ? 'R' : e.altKey ? 'B' : null)
 
   function onPointerDown(e: PointerEvent): void {
     keyboard = false
@@ -324,6 +349,11 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     if (!drag) return
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return
     drag.moved = true
+    const over = squareAtEvent(e)
+    if (over !== hover) {
+      hover = over
+      drawMarks()
+    }
     const r = el.getBoundingClientRect()
     const size = r.width / g().files
     drag.node.style.transition = 'none'
@@ -337,7 +367,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
       const dest = squareAtEvent(e) ?? orig
       drawing = null
       const key = (s: Shape) => s.orig + (s.dest ?? s.orig)
-      const shape: Shape = dest === orig ? { orig, brush } : { orig, dest, brush }
+      const shape: Shape = dest === orig ? { orig, brush: brush ?? SQUARE } : { orig, dest, brush: brush ?? ARROW }
       userShapes = userShapes.some(s => key(s) === key(shape)) ? userShapes.filter(s => key(s) !== key(shape)) : [...userShapes, shape]
       o.onShapesChange?.(userShapes)
       drawShapes()
@@ -346,6 +376,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     if (!drag) return
     const d = drag
     drag = null
+    hover = null
     const to = squareAtEvent(e)
     if (d.moved) {
       if (to && to !== d.from && destsFrom(d.from).includes(to)) attempt(d.from, to, d.node)
