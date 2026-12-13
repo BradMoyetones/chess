@@ -9,7 +9,7 @@
       "dependsOn": ["build"]
     },
     "check-types": {
-      "dependsOn": ["^check-types"]
+      "dependsOn": ["^build"]
     },
     "dev": {
       "persistent": true,

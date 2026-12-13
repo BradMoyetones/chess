@@ -53,7 +53,8 @@
     "build": "tsdown",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "dev": "tsdown --watch"
   },
   "dependencies": {
     "chess.js": "^1.4.0"
