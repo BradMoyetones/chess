@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { ThemeProvider } from "@/components/ui/theme-provider";
 import { site } from "@/config/site";
 import "./globals.css";
 
@@ -21,12 +22,23 @@ const monaExt = localFont({
   declarations: [{ prop: "unicode-range", value: "U+0100-0130, U+0132-0151, U+0154-024F, U+0300-0338, U+1E00-1EFF, U+20A0-20AB, U+20AD-20BF" }],
 });
 
-export const metadata: Metadata = { title: site.name, metadataBase: new URL(site.url) };
+export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
+  title: { default: site.name, template: `%s · ${site.name}` },
+  description: site.description,
+};
+
+export const viewport: Viewport = {
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: site.themeColor }, { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" }],
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es" className={`${mona.variable} ${monaExt.variable} dark`}>
-      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">{children}</body>
+    // suppressHydrationWarning: next-themes agrega .dark antes de hidratar (como Koma)
+    <html lang="es" className={`${mona.variable} ${monaExt.variable} h-full antialiased`} suppressHydrationWarning>
+      <body className="min-h-full flex flex-col">
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }
