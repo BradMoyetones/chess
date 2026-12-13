@@ -2,7 +2,7 @@
 // lleva el reloj con su temporizador y decide el final. Lo que cambia la partida se emite como evento numerado (`v`) a
 // todos los conectados y queda en un registro para reponer a quien vuelve. Un cliente solo pide; nunca decide.
 import { createGame, lineTo, remaining, type Color, type Ended } from "@chess-fw/core";
-import type { ClientMessage, GameState, ServerMessage } from "@chess/contracts";
+import { FIRST_MOVE_SECONDS, type ClientMessage, type GameState, type ServerMessage } from "@chess/contracts";
 import { compensate, initialLag, type LagState } from "./lag.ts";
 import type { GameRecord, GameStore, Ratings, Termination } from "./store.ts";
 
@@ -31,7 +31,7 @@ export interface Timing {
   /** Tiempo desconectado tras el que se pierde por abandono */
   readonly abandonMs: number;
 }
-export const DEFAULT_TIMING: Timing = { firstMoveMs: 30_000, abandonMs: 60_000 };
+export const DEFAULT_TIMING: Timing = { firstMoveMs: FIRST_MOVE_SECONDS * 1000, abandonMs: 60_000 };
 
 export function createLive(record: GameRecord, deps: { store: GameStore; now: () => number; timing?: Timing; onLog?: (error: unknown) => void }): Live {
   const { store, now } = deps;

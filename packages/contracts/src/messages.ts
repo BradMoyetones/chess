@@ -17,6 +17,9 @@ export const TIME_CONTROLS = [
 export const timeControl = z.object({ base: z.number().int().min(1).max(10_800), increment: z.number().int().min(0).max(180) });
 export type TimeControl = z.infer<typeof timeControl>;
 
+/** Segundos para la primera jugada de cada uno (el reloj aún no corre); si no llega, la partida se anula */
+export const FIRST_MOVE_SECONDS = 30;
+
 export type Category = "bullet" | "blitz" | "rapid" | "classical";
 /** Categoría de rating por el tiempo estimado de la partida, base + 40·incremento (como lichess) */
 export function categoryOf({ base, increment }: TimeControl): Category {

@@ -2,6 +2,7 @@
 // Una partida en vivo (/game/[id]) con el reparto de chess.com: relojes en las barras de jugador, jugadas en el panel,
 // ofertas de tablas y revancha, y al final el resultado con el cambio de rating. Quien no juega la ve como espectador.
 import type { Color, Game } from "@chess-fw/core";
+import { FIRST_MOVE_SECONDS } from "@chess/contracts";
 import { Clock, useStore } from "@chess-fw/react";
 import { Flag, Handshake, RotateCcw, Swords, X } from "lucide-react";
 import Link from "next/link";
@@ -86,6 +87,17 @@ function Board({ game, info, send, sound }: { game: Game; info: LiveInfo; send: 
     return () => clearTimeout(timer);
   }, [you, clock, playing, sound]);
 
+  // Cuenta atrás de la primera jugada (el reloj no corre hasta que juegan los dos), como chess.com y lichess
+  const [firstLeft, setFirstLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!playing || plies >= 2) return setFirstLeft(null);
+    const since = Date.now();
+    const tick = () => setFirstLeft(Math.max(0, FIRST_MOVE_SECONDS - Math.floor((Date.now() - since) / 1000)));
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [playing, plies]);
+
   const bar = (color: Color) => {
     const p = info[color];
     const change = info.ratings?.[color];
@@ -159,6 +171,12 @@ function Board({ game, info, send, sound }: { game: Game; info: LiveInfo; send: 
             </>
           }
         >
+          {firstLeft !== null && (
+            <p role="status" className="border-b border-(--border) bg-primary/8 px-4 py-2.5 text-sm font-medium">
+              {live.turn === you ? `Haz tu primera jugada: quedan ${firstLeft} s` : `${info[live.turn].name} tiene ${firstLeft} s para su primera jugada`}
+              <span className="block text-xs font-normal text-muted-foreground">El reloj empieza cuando juegan los dos; si no, la partida se anula.</span>
+            </p>
+          )}
           {!info.connected && <p role="status" className="border-b border-(--border) bg-foreground/5 px-4 py-2 text-sm text-muted-foreground">Reconectando…</p>}
           {ended && (
             <div role="status" className="border-b border-(--border) p-4 text-center">
