@@ -7,11 +7,14 @@
     "dev": "node --watch --env-file=../web/.env.local src/main.ts",
     "start": "node src/main.ts",
     "check-types": "tsc --noEmit",
-    "test": "node --test src/*.test.ts"
+    "test": "node --test src/*.test.ts",
+    "test:db": "node --env-file=../web/.env.local --test src/pg-store.test.ts"
   },
   "dependencies": {
     "@chess-fw/core": "workspace:*",
     "@chess/contracts": "workspace:*",
+    "@chess/db": "workspace:*",
+    "drizzle-orm": "^0.45.4",
     "ws": "^8.23.2"
   },
   "devDependencies": {

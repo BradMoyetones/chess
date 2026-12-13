@@ -240,6 +240,12 @@ importers:
       '@chess/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@chess/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
       ws:
         specifier: ^8.23.2
         version: 8.23.2

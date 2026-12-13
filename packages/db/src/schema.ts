@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.ts";
 
 export * from "./auth-schema.ts";
@@ -15,7 +15,6 @@ export const userProfile = pgTable(
       .primaryKey()
       .references(() => user.id, { onDelete: "cascade" }),
     handle: text("handle").notNull(),
-    /** Ids del catálogo de temas de la web; null = el de por defecto */
     /** Ajustes de quien juega (piezas, tablero, coordenadas…): los valida apps/web, así un ajuste nuevo no pide migración */
     preferences: jsonb("preferences").$type<Record<string, unknown>>().default({}).notNull(),
     puzzleRating: integer("puzzle_rating").default(1500).notNull(),
@@ -52,4 +51,56 @@ export const puzzleAttempt = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.puzzleId] })],
+);
+
+/**
+ * Una partida en vivo. Nace como reto (`open`, con un solo asiento ocupado), pasa a `playing` cuando alguien lo acepta y
+ * a `ended` al terminar. `realtime` guarda cada jugada al momento (moves en UCI separadas por espacio y los relojes tras
+ * la última), así una partida sobrevive a un reinicio. Los ratings antes y después quedan en la partida.
+ */
+export const game = pgTable(
+  "game",
+  {
+    id: text("id").primaryKey(),
+    whiteId: text("white_id").references(() => user.id, { onDelete: "set null" }),
+    blackId: text("black_id").references(() => user.id, { onDelete: "set null" }),
+    /** Quien creó el reto */
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    base: integer("base").notNull(),
+    increment: integer("increment").notNull(),
+    rated: boolean("rated").notNull(),
+    status: text("status").$type<"open" | "playing" | "ended">().notNull(),
+    moves: text("moves").default("").notNull(),
+    whiteMs: integer("white_ms"),
+    blackMs: integer("black_ms"),
+    lastMoveAt: timestamp("last_move_at"),
+    result: text("result").default("*").notNull(),
+    termination: text("termination"),
+    whiteRating: integer("white_rating"),
+    blackRating: integer("black_rating"),
+    whiteRatingAfter: integer("white_rating_after"),
+    blackRatingAfter: integer("black_rating_after"),
+    /** La revancha de esta partida, si la hubo */
+    rematchId: text("rematch_id"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    endedAt: timestamp("ended_at"),
+  },
+  (table) => [index("game_white_idx").on(table.whiteId), index("game_black_idx").on(table.blackId), index("game_status_idx").on(table.status)],
+);
+
+/** Glicko-2 por persona y ritmo (bullet, blitz, rapid, classical). Sin fila = 1500 ± 500 (provisional). */
+export const rating = pgTable(
+  "rating",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    category: text("category").$type<"bullet" | "blitz" | "rapid" | "classical">().notNull(),
+    rating: doublePrecision("rating").notNull(),
+    deviation: doublePrecision("deviation").notNull(),
+    volatility: doublePrecision("volatility").notNull(),
+    games: integer("games").default(0).notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.category] })],
 );

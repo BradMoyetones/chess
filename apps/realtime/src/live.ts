@@ -38,13 +38,18 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
   const timing = deps.timing ?? DEFAULT_TIMING;
   const log = deps.onLog ?? ((e) => console.error("[realtime]", e));
   const game = createGame({ clock: { initial: record.timeControl.base * 1000, increment: record.timeControl.increment * 1000 }, now });
-  for (const uci of record.moves) game.move(uci); // retomar tras un reinicio (el reloj se repone en 4.4)
+  // Retomar tras un reinicio: las jugadas, el reloj donde iba y, si ya terminó, su final (antes de escuchar `end`)
+  for (const uci of record.moves) game.move(uci);
+  const restored = game.getSnapshot();
+  if (record.clock && restored.clock && restored.live.ply - lineTo(restored.tree, "")[0]!.ply >= 2)
+    game.setClock({ ...restored.clock, white: record.clock.white, black: record.clock.black, running: restored.live.turn, since: record.clock.at });
+  if (record.outcome) game.end(record.outcome.result, record.outcome.termination);
 
   const conns = new Map<Conn, Color | null>();
   const events: Event[] = [];
   let drawOffer: Color | null = null;
   let rematchOffer: Color | null = null;
-  let ratings: Ratings | null = null;
+  let ratings: Ratings | null = record.outcome?.ratings ?? null;
   let rematching = false;
   const lag: Record<Color, LagState> = { white: initialLag(), black: initialLag() };
   const timers = { first: undefined as ReturnType<typeof setTimeout> | undefined, white: undefined as ReturnType<typeof setTimeout> | undefined, black: undefined as ReturnType<typeof setTimeout> | undefined };

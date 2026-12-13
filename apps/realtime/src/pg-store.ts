@@ -1,0 +1,103 @@
+// Las partidas en Postgres (tablas game y rating de @chess/db). Cada jugada se guarda al momento; al terminar, resultado
+// y ratings van en una sola transacción, con la fila de la partida bloqueada para que un final no se cuente dos veces.
+import { categoryOf, newGameId } from "@chess/contracts";
+import { db, game, rating, userProfile } from "@chess/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { isProvisional, NEW_PLAYER, update, type Glicko } from "./glicko.ts";
+import type { GameRecord, GameStore, Player, Ratings, Termination } from "./store.ts";
+
+export function pgStore(): GameStore {
+  return {
+    async load(id) {
+      const [g] = await db.select().from(game).where(eq(game.id, id));
+      if (!g || g.status === "open" || !g.whiteId || !g.blackId) return null;
+      const ids = [g.whiteId, g.blackId];
+      const category = categoryOf({ base: g.base, increment: g.increment });
+      const [profiles, ratings] = await Promise.all([
+        db.select({ userId: userProfile.userId, handle: userProfile.handle }).from(userProfile).where(inArray(userProfile.userId, ids)),
+        db.select().from(rating).where(and(inArray(rating.userId, ids), eq(rating.category, category))),
+      ]);
+      const player = (userId: string, before: number | null): Player => {
+        const r: Glicko = ratings.find((x) => x.userId === userId) ?? NEW_PLAYER;
+        // Una partida terminada muestra el rating con el que se jugó
+        return { id: userId, name: profiles.find((p) => p.userId === userId)?.handle ?? "—", rating: before ?? Math.round(r.rating), provisional: isProvisional(r) };
+      };
+      const ended = g.status === "ended";
+      return {
+        id,
+        white: player(g.whiteId, ended ? g.whiteRating : null),
+        black: player(g.blackId, ended ? g.blackRating : null),
+        timeControl: { base: g.base, increment: g.increment },
+        rated: g.rated,
+        moves: g.moves ? g.moves.split(" ") : [],
+        ...(g.lastMoveAt && g.whiteMs !== null && g.blackMs !== null ? { clock: { white: g.whiteMs, black: g.blackMs, at: g.lastMoveAt.getTime() } } : {}),
+        ...(ended
+          ? {
+              outcome: {
+                result: g.result as NonNullable<GameRecord["outcome"]>["result"],
+                termination: (g.termination ?? "abort") as Termination,
+                ratings:
+                  g.whiteRating !== null && g.whiteRatingAfter !== null && g.blackRating !== null && g.blackRatingAfter !== null
+                    ? { white: { before: g.whiteRating, after: g.whiteRatingAfter }, black: { before: g.blackRating, after: g.blackRatingAfter } }
+                    : null,
+              },
+            }
+          : {}),
+      };
+    },
+
+    async saveMove(id, uci, clock) {
+      await db
+        .update(game)
+        .set({
+          moves: sql`case when ${game.moves} = '' then ${uci} else ${game.moves} || ' ' || ${uci} end`,
+          whiteMs: Math.round(clock.white),
+          blackMs: Math.round(clock.black),
+          lastMoveAt: new Date(),
+        })
+        .where(and(eq(game.id, id), eq(game.status, "playing")));
+    },
+
+    async finish(id, result, termination) {
+      return db.transaction(async (tx) => {
+        const [g] = await tx.select().from(game).where(eq(game.id, id)).for("update");
+        if (!g || g.status !== "playing" || !g.whiteId || !g.blackId) return null; // ya contado o no es una partida en juego
+        let ratings: Ratings | null = null;
+        if (g.rated && termination !== "abort" && result !== "*") {
+          const category = categoryOf({ base: g.base, increment: g.increment });
+          const rows = await tx.select().from(rating).where(and(inArray(rating.userId, [g.whiteId, g.blackId]), eq(rating.category, category))).for("update");
+          const w: Glicko = rows.find((r) => r.userId === g.whiteId) ?? NEW_PLAYER;
+          const b: Glicko = rows.find((r) => r.userId === g.blackId) ?? NEW_PLAYER;
+          const score = result === "1-0" ? 1 : result === "0-1" ? 0 : 0.5;
+          const w2 = update(w, [{ opponent: b, score }]), b2 = update(b, [{ opponent: w, score: 1 - score }]);
+          for (const [userId, next] of [[g.whiteId, w2], [g.blackId, b2]] as const)
+            await tx
+              .insert(rating)
+              .values({ userId, category, ...next, games: 1 })
+              .onConflictDoUpdate({ target: [rating.userId, rating.category], set: { ...next, games: sql`${rating.games} + 1`, updatedAt: new Date() } });
+          ratings = { white: { before: Math.round(w.rating), after: Math.round(w2.rating) }, black: { before: Math.round(b.rating), after: Math.round(b2.rating) } };
+        }
+        await tx
+          .update(game)
+          .set({
+            status: "ended",
+            result,
+            termination,
+            endedAt: new Date(),
+            ...(ratings ? { whiteRating: ratings.white.before, whiteRatingAfter: ratings.white.after, blackRating: ratings.black.before, blackRatingAfter: ratings.black.after } : {}),
+          })
+          .where(eq(game.id, id));
+        return ratings;
+      });
+    },
+
+    async rematch(from) {
+      const id = newGameId();
+      await db.transaction(async (tx) => {
+        await tx.insert(game).values({ id, whiteId: from.black.id, blackId: from.white.id, base: from.timeControl.base, increment: from.timeControl.increment, rated: from.rated, status: "playing" });
+        await tx.update(game).set({ rematchId: id }).where(eq(game.id, from.id));
+      });
+      return id;
+    },
+  };
+}

@@ -14,6 +14,10 @@ export interface GameRecord {
   readonly rated: boolean;
   /** Jugadas ya hechas (para retomar la partida tras un reinicio) */
   readonly moves: readonly string[];
+  /** Relojes tras la última jugada guardada y cuándo fue, para que el reloj siga donde iba */
+  readonly clock?: { readonly white: number; readonly black: number; readonly at: number };
+  /** Si ya terminó: se muestra tal cual, sin volver a calcular ratings */
+  readonly outcome?: { readonly result: GameState["result"]; readonly termination: Termination; readonly ratings: Ratings | null };
 }
 
 export interface GameStore {
