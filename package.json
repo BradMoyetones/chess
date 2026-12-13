@@ -20,7 +20,10 @@
     "check-types": "turbo run check-types",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "turbo run build && changeset publish"
+    "release": "turbo run build && changeset publish",
+    "db:up": "docker compose up -d --wait",
+    "db:generate": "pnpm --filter web db:generate",
+    "db:migrate": "pnpm --filter web db:migrate"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.0",
