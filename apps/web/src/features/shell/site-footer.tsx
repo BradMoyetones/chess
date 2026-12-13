@@ -25,6 +25,7 @@ export function SiteFooter() {
       title: "Proyecto",
       links: [
         { label: "CraterCore", href: "https://cratercore.com" },
+        { label: "Framework (@chess-fw)", href: "/docs" },
         { label: "Código del motor (Stockfish, GPL)", href: "https://github.com/nmrugg/stockfish.js" },
         { label: "Puzzles de Lichess (CC0)", href: "https://database.lichess.org/#puzzles" },
         { label: "Créditos de piezas", href: "/credits" },
