@@ -15,6 +15,7 @@ import { endBadges } from "@/features/board/end-badges";
 import { formatSan } from "@/features/board/san";
 import { useEngine } from "@/features/engine/use-engine";
 import { usePreferences } from "@/features/preferences/provider";
+import { GameReview } from "@/features/review/game-review";
 import { Choice, Note } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -53,12 +54,13 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
   const [lines, setLines] = useState<readonly Line[]>([]);
   const [format, setFormat] = useState<keyof typeof FORMATS>("pgn");
   const [text, setText] = useState("");
+  const [reviewing, setReviewing] = useState(false);
   const [note, setNote] = useState<{ tone?: "ok" | "error"; text: string } | null>(() => (failed.current ? { tone: "error", text: "No se pudo leer la partida del enlace." } : null));
 
   // Stockfish en la posición que se ve; las líneas se pintan como mucho una vez por cuadro
   useEffect(() => {
     setLines([]);
-    if (!engine || viewed.end) return;
+    if (!engine || viewed.end || reviewing) return; // la revisión usa el motor mientras dura
     let cancelled = false;
     let frame = 0;
     let latest: readonly Line[] = [];
@@ -80,7 +82,7 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
       cancelAnimationFrame(frame);
       engine.stop();
     };
-  }, [engine, viewed.fen, viewed.end, engineTime, multiPv]);
+  }, [engine, viewed.fen, viewed.end, engineTime, multiPv, reviewing]);
 
   const navigate = useCallback((to: Parameters<typeof analysis.navigate>[0]) => analysis.navigate(to), [analysis]);
   const shapes: Shape[] = lines.flatMap((l, i) => (l.pv[0] ? [{ orig: l.pv[0].slice(0, 2), dest: l.pv[0].slice(2, 4), brush: i === 0 ? "G" : "B" }] : []));
@@ -141,6 +143,9 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
           </section>
           <section className={section} aria-label="Jugadas">
             <MoveTree root={tree} path={path} onSelect={(p) => analysis.navigate(p)} />
+          </section>
+          <section className={section} aria-label="Revisión">
+            <GameReview tree={tree} engine={engine} notation={prefs.notation} onRunning={setReviewing} onSelect={(p) => analysis.navigate(p)} />
           </section>
           <section className="flex flex-col gap-3 p-4" aria-label="Importar y exportar">
             <Choice value={format} options={FORMATS} label="Formato" onChange={(f) => { setFormat(f); setNote(null); }} />
