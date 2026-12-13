@@ -400,7 +400,9 @@ Commits 1255634 (colas de emparejamiento: oleadas cada 1 s, ventana ±100 que se
 3. Revisión de partida: precisión por jugada y por partida (fórmula de Lichess, reimplementada desde la matemática porque lila es AGPL), calculada en el navegador.
 4. Retirar `apps/chess-test` y `apps/server` cuando `web` + `realtime` los cubran.
 
-### Fase 6: Publicar el framework
+### Fase 6: Publicar el framework · **preparada en local (2026-12-13); falta producción**
+Decidido con Brad: se mantiene `@chess-fw/*` (`@chess` está ocupado en npm) y el sitio va en **chess.cratercore.com**. Hecho: 3e6879c (los cuatro paquetes fijos a 4.0.0 con changesets; READMEs al día), fdbf121 (docs en `/docs` con ejemplos vanilla, React, Svelte y Node), 004d824 (imágenes de `web` y `realtime` probadas en local, `compose.prod.yaml` para Coolify con realtime en `/ws`, migraciones al arrancar, workflow de deploy con prueba de humo). Falta, con la orden de Brad: push y merge a main; publicar en npm (el workflow Release usa provenance: configurar trusted publishing de `@chess-fw/*` en npmjs o un `NPM_TOKEN`); en producción, la base `chess` con su rol en crater-id-postgres, la app en Coolify con los dos dominios y sus variables, el DNS de chess.cratercore.com, el cliente OAuth «Chess» en id.cratercore.com, cargar los puzzles y los secretos del deploy en GitHub.
+
 1. Sitio de docs con ejemplos vanilla, React, Svelte y Node.
 2. `@chess-fw/core|board|react|engine` 4.0.0 estables con changesets y provenance.
 3. Despliegue de `web` + `realtime` en Coolify (como Koma); dominio por decidir.
