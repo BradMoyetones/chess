@@ -1,7 +1,8 @@
 // El menú del sitio: los mismos grupos en la cabecera de vidrio, la barra lateral y el menú del celular (como lichess
 // arriba y chess.com al costado). El grupo enlaza a su página principal; `items` es su submenú.
 // `icon`: el ícono de la barra lateral (nav-icons.tsx)
-export type NavLink = { href: string; label: string; description?: string; external?: boolean };
+// `separated`: una línea antes del enlace, que abre otro bloque del submenú
+export type NavLink = { href: string; label: string; description?: string; external?: boolean; separated?: boolean };
 export type NavEntry = { href: string; label: string; icon: "play" | "train" | "community" | "framework"; items: NavLink[] };
 
 export const NAV: NavEntry[] = [
@@ -13,6 +14,7 @@ export const NAV: NavEntry[] = [
       { href: "/play?mode=quick", label: "En línea", description: "Un rival de tu nivel en segundos" },
       { href: "/play?mode=bots", label: "Contra bots", description: "Diez bots, de 250 a 3200 de rating" },
       { href: "/play?mode=friend", label: "Con un amigo", description: "Crea un reto y comparte el enlace" },
+      { href: "/me/games", label: "Mis partidas", description: "Historial y revisiones", separated: true },
     ],
   },
   {

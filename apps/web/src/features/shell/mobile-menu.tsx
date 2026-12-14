@@ -5,6 +5,7 @@ import { ArrowUpRight, ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 import { site } from "@/config/site";
+import { cn } from "cn";
 import { inEntry, menuItem, NAV } from "./nav";
 import { NavIcon } from "./nav-icons";
 
@@ -43,7 +44,7 @@ export function MobileMenu({ path, children }: { path?: string; children: ReactN
               </summary>
               <div className="mb-1 ms-11 flex flex-col">
                 {e.items.map((l) => {
-                  const cls = "flex items-center gap-1 rounded-xl px-3 py-2.5 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground";
+                  const cls = cn("flex items-center gap-1 rounded-xl px-3 py-2.5 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground", l.separated && "mt-1 rounded-t-none border-t border-(--border) pt-3.5");
                   return l.external ? (
                     <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={cls}>
                       {l.label}

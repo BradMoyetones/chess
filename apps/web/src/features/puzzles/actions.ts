@@ -1,7 +1,7 @@
 "use server";
 
 import { db, puzzle, puzzleAttempt, userProfile } from "@chess/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getUser } from "@/features/auth/session";
 import { ratedAfter } from "./rating";
 
@@ -18,6 +18,7 @@ export async function recordAttempt(puzzleId: string, win: boolean): Promise<{ r
     if (!p) return null;
     const rating = ratedAfter(profile.rating, p.rating, win);
     await tx.update(userProfile).set({ puzzleRating: rating }).where(eq(userProfile.userId, user.id));
+    await tx.update(puzzleAttempt).set({ ratingAfter: rating }).where(and(eq(puzzleAttempt.userId, user.id), eq(puzzleAttempt.puzzleId, puzzleId)));
     return { rating, delta: rating - profile.rating };
   });
 }

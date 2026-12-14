@@ -9,7 +9,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 export interface DetailTab {
   value: string;
-  label: string;
+  label: ReactNode;
   content: ReactNode;
 }
 

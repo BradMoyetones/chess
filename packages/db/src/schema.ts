@@ -79,9 +79,11 @@ export const puzzleAttempt = pgTable(
       .notNull()
       .references(() => puzzle.id, { onDelete: "cascade" }),
     win: boolean("win").notNull(),
+    /** El rating de puzzles tras este intento: la gráfica del perfil (null en los anteriores a la 7.3) */
+    ratingAfter: integer("rating_after"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.puzzleId] })],
+  (table) => [primaryKey({ columns: [table.userId, table.puzzleId] }), index("puzzle_attempt_user_idx").on(table.userId, table.createdAt)],
 );
 
 /**

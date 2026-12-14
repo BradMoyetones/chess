@@ -24,13 +24,16 @@ const target = (l: NavLink) => (l.external ? <a href={l.href} target="_blank" re
 
 function Item({ link }: { link: NavLink }) {
   return (
-    <NavigationMenuLink className="flex-col items-start gap-0.5 rounded-lg px-3 py-2" render={target(link)}>
-      <span className="flex items-center gap-1 text-sm font-semibold">
-        {link.label}
-        {link.external && <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden />}
-      </span>
-      {link.description && <span className="text-[13px] leading-snug text-muted-foreground">{link.description}</span>}
-    </NavigationMenuLink>
+    <>
+      {link.separated && <hr className="mx-3 my-1 border-(--border)" />}
+      <NavigationMenuLink className="flex-col items-start gap-0.5 rounded-lg px-3 py-2" render={target(link)}>
+        <span className="flex items-center gap-1 text-sm font-semibold">
+          {link.label}
+          {link.external && <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden />}
+        </span>
+        {link.description && <span className="text-[13px] leading-snug text-muted-foreground">{link.description}</span>}
+      </NavigationMenuLink>
+    </>
   );
 }
 

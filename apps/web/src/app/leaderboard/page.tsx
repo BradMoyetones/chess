@@ -6,7 +6,8 @@ import { Flag } from "@/features/profile/flag";
 import { peopleByIds } from "@/features/profile/people";
 import { UserAvatar } from "@/features/profile/user-avatar";
 import { AppShell } from "@/features/shell/app-shell";
-import { CATEGORIES, getLeaderboard, provisional } from "@/features/social/queries";
+import { CATEGORIES, provisional } from "@/features/profile/tracks";
+import { getLeaderboard } from "@/features/social/queries";
 
 export const metadata: Metadata = { title: "Clasificación" };
 
@@ -25,7 +26,7 @@ export default function LeaderboardPage({ searchParams }: PageProps<"/leaderboar
 
 async function Board({ searchParams }: Pick<PageProps<"/leaderboard">, "searchParams">) {
   const asked = (await searchParams).c;
-  const category: Category = typeof asked === "string" && asked in CATEGORIES ? (asked as Category) : "blitz";
+  const category: Category = typeof asked === "string" && Object.hasOwn(CATEGORIES, asked) ? (asked as Category) : "blitz";
   const rows = await getLeaderboard(category);
   const people = await peopleByIds(rows.map((r) => r.userId));
   return (
