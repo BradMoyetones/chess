@@ -17,7 +17,8 @@ const bot = (name: string) => BOTS.find((b) => b.name === name)!;
 
 export function Landing() {
   return (
-    <div className="relative bg-background text-foreground">
+    // isolate: las capas de la landing (z-150 a z-300) quedan dentro de la página y los menús en portal (z-50) por encima
+    <div className="relative isolate bg-background text-foreground">
       <SmoothScroll />
       <SiteHeader className="fixed inset-x-0 top-0 z-300" path="/" />
       <main>

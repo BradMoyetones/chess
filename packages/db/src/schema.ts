@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, customType, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.ts";
 
 export * from "./auth-schema.ts";
@@ -18,10 +18,43 @@ export const userProfile = pgTable(
     /** Ajustes de quien juega (piezas, tablero, coordenadas…): los valida apps/web, así un ajuste nuevo no pide migración */
     preferences: jsonb("preferences").$type<Record<string, unknown>>().default({}).notNull(),
     puzzleRating: integer("puzzle_rating").default(1500).notNull(),
+    /** ISO 3166-1 alfa-2 en minúsculas (la bandera); null = no mostrar. Se propone con CF-IPCountry al crear el perfil */
+    country: text("country"),
+    bio: text("bio").default("").notNull(),
+    /** Mostrar el nombre de Crater ID en el perfil (por defecto sí: es la única forma de registrarse) */
+    showName: boolean("show_name").default(true).notNull(),
+    /** Cambios del handle completo (las mayúsculas no cuentan); el máximo lo pone apps/web */
+    handleChanges: integer("handle_changes").default(0).notNull(),
+    /** La última vez que tuvo el sitio abierto (lo pone `realtime` con el canal personal): «última vez en línea» */
+    lastSeenAt: timestamp("last_seen_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [uniqueIndex("user_profile_handle_lower_idx").on(sql`lower(${table.handle})`)],
 );
+
+/** Handles que alguien dejó al cambiarlo: siguen siendo suyos (nadie más los toma) y /u/<viejo> lleva al actual */
+export const handleHistory = pgTable(
+  "handle_history",
+  {
+    handle: text("handle").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("handle_history_lower_idx").on(sql`lower(${table.handle})`), index("handle_history_user_idx").on(table.userId)],
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/** La foto que la persona subió al sitio: 256 px, encuadrada en el navegador (WebP, o PNG). Sin fila = la de Crater ID. */
+export const avatar = pgTable("avatar", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  image: bytea("image").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
 
 /** Subconjunto de la base de puzzles de Lichess (CC0): los más jugados de cada franja de rating. `moves` en UCI. */
 export const puzzle = pgTable(
@@ -48,9 +81,11 @@ export const puzzleAttempt = pgTable(
       .notNull()
       .references(() => puzzle.id, { onDelete: "cascade" }),
     win: boolean("win").notNull(),
+    /** El rating de puzzles tras este intento: la gráfica del perfil (null en los anteriores a la 7.3) */
+    ratingAfter: integer("rating_after"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.puzzleId] })],
+  (table) => [primaryKey({ columns: [table.userId, table.puzzleId] }), index("puzzle_attempt_user_idx").on(table.userId, table.createdAt)],
 );
 
 /**
@@ -66,10 +101,13 @@ export const game = pgTable(
     blackId: text("black_id").references(() => user.id, { onDelete: "set null" }),
     /** Quien creó el reto */
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** El reto directo (desde un perfil o Amigos): solo esta persona lo acepta o rechaza. Null = reto por enlace */
+    invitedId: text("invited_id").references(() => user.id, { onDelete: "set null" }),
     base: integer("base").notNull(),
     increment: integer("increment").notNull(),
     rated: boolean("rated").notNull(),
-    status: text("status").$type<"open" | "playing" | "ended">().notNull(),
+    /** `declined`: la persona invitada rechazó el reto directo */
+    status: text("status").$type<"open" | "playing" | "ended" | "declined">().notNull(),
     moves: text("moves").default("").notNull(),
     whiteMs: integer("white_ms"),
     blackMs: integer("black_ms"),
@@ -125,4 +163,26 @@ export const block = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.targetId] }), index("block_target_idx").on(table.targetId)],
+);
+
+/**
+ * Los avisos de la campana (solo en el sitio, sin correo): `follow` te empezó a seguir, `friend` ahora son amigos,
+ * `challenge` te retó y `accepted` aceptó tu reto. El reto borrado (cancelado) se lleva su aviso.
+ */
+export const notification = pgTable(
+  "notification",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"follow" | "friend" | "challenge" | "accepted">().notNull(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    gameId: text("game_id").references(() => game.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("notification_user_idx").on(table.userId, table.createdAt)],
 );

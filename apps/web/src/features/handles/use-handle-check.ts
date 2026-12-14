@@ -1,8 +1,8 @@
 "use client";
 // Chequeo en vivo de un handle contra la base (/api/handles), 300 ms después de la última tecla. Lo usan /signup y
-// Ajustes → Página. `skip`: el handle que ya es tuyo (no hace falta preguntar).
+// Ajustes → Perfil. `skip`: el handle que ya es tuyo (con otras mayúsculas también: es el mismo).
 import { useEffect, useState } from "react";
-import { handleProblem, type HandleProblem } from "./handles";
+import { handleProblem, sameHandle, type HandleProblem } from "./handles";
 
 export type HandleStatus = "idle" | "checking" | "free" | "taken" | HandleProblem;
 
@@ -11,7 +11,7 @@ export function useHandleCheck(handle: string, skip?: string): HandleStatus {
   const local = handleProblem(handle);
 
   useEffect(() => {
-    if (!handle || handleProblem(handle) || handle === skip) return;
+    if (!handle || handleProblem(handle) || (skip && sameHandle(handle, skip))) return;
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       try {
@@ -25,6 +25,6 @@ export function useHandleCheck(handle: string, skip?: string): HandleStatus {
     return () => (clearTimeout(t), ctrl.abort());
   }, [handle, skip]);
 
-  if (!handle || handle === skip) return "idle";
+  if (!handle || (skip && sameHandle(handle, skip))) return "idle";
   return local ?? (checked?.handle === handle ? checked.status : "checking");
 }

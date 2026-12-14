@@ -2,11 +2,14 @@
 // lleva de ventaja con sus puntos. `active`: le toca mover.
 import type { Color, Material } from "@chess-fw/core";
 import type { ReactNode } from "react";
+import { Flag } from "@/features/profile/flag";
 import { pieceSrc } from "@/features/themes/catalog";
 import { captured } from "./captured";
 
-export function PlayerBar({ name, rating, avatar, color, material, pieceSet, active, detail, clock }: {
+export function PlayerBar({ name, country, rating, avatar, color, material, pieceSet, active, detail, clock }: {
   name: string;
+  /** La bandera junto al nombre (las personas; los bots no tienen) */
+  country?: string | null;
   rating?: number | string;
   avatar: ReactNode;
   color: Color;
@@ -26,6 +29,7 @@ export function PlayerBar({ name, rating, avatar, color, material, pieceSet, act
       <div className="flex min-w-0 flex-col justify-center">
         <p className="flex items-baseline gap-1.5 truncate text-sm leading-tight font-semibold">
           {name}
+          <Flag country={country} className="self-center" />
           {rating !== undefined && <span className="font-normal text-muted-foreground">({rating})</span>}
         </p>
         {up && (up.roles.length > 0 || up.points > 0) && (
@@ -51,7 +55,7 @@ export function PlayerBar({ name, rating, avatar, color, material, pieceSet, act
   );
 }
 
-/** Avatar cuadrado de 40 px para quien no es bot: la inicial del nombre */
+/** Avatar cuadrado de 40 px con la inicial, para quien no es una persona con perfil (el rival por elegir, el análisis) */
 export function InitialAvatar({ name }: { name: string }) {
   return (
     <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-primary text-base font-extrabold text-primary-foreground">

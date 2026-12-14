@@ -13,7 +13,7 @@ const bea = { id: "u-bea", name: "bea", rating: 1500, provisional: true };
 const record = (id: string, base = 180): GameRecord => ({ id, white: ana, black: bea, timeControl: { base, increment: 0 }, rated: false, moves: [] });
 
 const store = memoryStore([record("Fools000"), record("Resign00"), record("Draw0000"), record("Flag0000", 1), record("Again000"), record("Spoof000")]);
-const server = createRealtimeServer({ port: 0, secret: SECRET, store });
+const server = createRealtimeServer({ port: 0, secret: SECRET, store, offlineGraceMs: 50 });
 after(() => server.close());
 
 type Client = { ws: WebSocket; seen: ServerMessage[]; send(m: object | string): void; until(pred: (m: ServerMessage) => boolean, ms?: number): Promise<ServerMessage>; close(): void };
@@ -239,4 +239,51 @@ test("emparejamiento rápido: dos que buscan el mismo ritmo reciben la misma par
   const sa = await a.until((m) => m.type === "state"), sb = await b.until((m) => m.type === "state");
   assert.notEqual(sa.type === "state" && sa.you, sb.type === "state" && sb.you);
   a.close(); b.close();
+});
+
+test("canal personal: la presencia solo la ven los amigos y cada aviso llega a quien va", async () => {
+  const [p, q, r] = [{ id: "u-pia", name: "pia" }, { id: "u-quim", name: "quim" }, { id: "u-rui", name: "rui" }];
+  // pia y quim se siguen (amigos); rui sigue a pia, pero ella no a él
+  for (const f of [`${p.id}>${q.id}`, `${q.id}>${p.id}`, `${r.id}>${p.id}`]) store.follows.add(f);
+  const pia = await connect(p);
+  pia.send({ type: "inbox" });
+  assert.deepEqual(await pia.until((m) => m.type === "friends"), { type: "friends", online: [] });
+  const quim = await connect(q), rui = await connect(r);
+  quim.send({ type: "inbox" });
+  rui.send({ type: "inbox" });
+  assert.deepEqual(await quim.until((m) => m.type === "friends"), { type: "friends", online: [p.id] });
+  assert.deepEqual(await pia.until((m) => m.type === "friend"), { type: "friend", id: q.id, online: true });
+  assert.ok(store.lastSeen.has(q.id));
+
+  const notice = { id: 1, kind: "follow" as const, actor: { id: r.id, handle: "rui", image: null, country: null }, game: null, at: Date.now() };
+  store.notify(p.id, notice);
+  assert.deepEqual(await pia.until((m) => m.type === "notice"), { type: "notice", notice });
+
+  // Una recarga (cerrar y abrir dentro de la gracia) no avisa nada; cerrar de verdad, sí
+  quim.close();
+  const again = await connect(q);
+  again.send({ type: "inbox" });
+  await again.until((m) => m.type === "friends");
+  await new Promise((done) => setTimeout(done, 120));
+  assert.equal(pia.seen.filter((m) => m.type === "friend").length, 1);
+  again.close();
+  assert.deepEqual(await pia.until((m) => m.type === "friend" && !m.online), { type: "friend", id: q.id, online: false });
+
+  // rui no es amigo: no supo de nadie ni nadie de él, y no recibió el aviso de pia
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual(rui.seen.map((m) => m.type), ["friends"]);
+  assert.equal(pia.seen.filter((m) => m.type === "friend" && m.id === r.id).length, 0);
+  for (const c of [pia, rui]) c.close();
+});
+
+test("al hacerse amigos con el sitio abierto, cada uno ve al otro en línea sin recargar", async () => {
+  const [s1, s2] = [{ id: "u-sol", name: "sol" }, { id: "u-teo", name: "teo" }];
+  const sol = await connect(s1), teo = await connect(s2);
+  for (const c of [sol, teo]) c.send({ type: "inbox" });
+  for (const c of [sol, teo]) await c.until((m) => m.type === "friends");
+  for (const f of [`${s1.id}>${s2.id}`, `${s2.id}>${s1.id}`]) store.follows.add(f);
+  store.notify(s1.id, { id: 9, kind: "friend", actor: { id: s2.id, handle: "teo", image: null, country: null }, game: null, at: Date.now() });
+  assert.deepEqual(await sol.until((m) => m.type === "friend"), { type: "friend", id: s2.id, online: true });
+  assert.deepEqual(await teo.until((m) => m.type === "friend"), { type: "friend", id: s1.id, online: true });
+  for (const c of [sol, teo]) c.close();
 });

@@ -230,8 +230,10 @@
 }
 .game[data-bars="false"] { --chrome: 32px; }
 .game[data-eval="true"] { --aside: 38px; }
+/* --rail: el ancho de la barra lateral (components/ui/sidebar.tsx), abierta o estrecha según la dejó la persona */
 @media (min-width: 1024px) {
-  .game { --rail: 64px; --panel: 360px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - 64px - var(--aside))); }
+  .game { --rail: var(--sidebar-width); --panel: 360px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - 64px - var(--aside))); }
+  [data-slot="sidebar-wrapper"]:has([data-slot="sidebar"][data-state="collapsed"]) .game { --rail: var(--sidebar-width-icon); }
 }
-@media (min-width: 1280px) { .game { --rail: 170px; --panel: 420px; } }
+@media (min-width: 1280px) { .game { --panel: 420px; } }
 @media (min-width: 1536px) { .game { --panel: 500px; } }

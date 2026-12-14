@@ -5,7 +5,9 @@
 import { BOARD_THEMES, DEFAULT_BOARD_THEME, DEFAULT_PIECE_SET, DEFAULT_SOUND_SET, PIECE_SETS, SOUND_SETS } from "../themes/catalog.ts";
 
 export const TABS = { board: "Tablero", play: "Jugar", analysis: "Análisis" } as const;
-export type Tab = keyof typeof TABS;
+/** Ajustes de la cuenta: solo en Ajustes, no en el engranaje del tablero */
+export const ACCOUNT_TABS = { privacy: "Privacidad", notifications: "Notificaciones" } as const;
+export type Tab = keyof typeof TABS | keyof typeof ACCOUNT_TABS;
 
 type Base = { readonly tab: Tab; readonly label: string; readonly description?: string };
 type ChoiceSetting = Base & { readonly kind: "choice"; readonly options: Readonly<Record<string, string>>; readonly default: string; readonly picker?: "pieces" | "boards" };
@@ -31,6 +33,10 @@ export const SETTINGS = {
   confirmResign: { tab: "play", kind: "toggle", label: "Confirmar al rendirse", default: true },
   engineLines: { tab: "analysis", kind: "choice", label: "Líneas del motor", options: { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" }, default: "3" },
   engineTime: { tab: "analysis", kind: "choice", label: "Tiempo máximo", options: { 3: "3 s", 5: "5 s", 10: "10 s", 20: "20 s", 30: "30 s", none: "Sin límite" }, default: "5" },
+  challenges: { tab: "privacy", kind: "choice", label: "Quién te puede retar", description: "Desde tu perfil o tu lista de amigos. El enlace de «Jugar con un amigo» sirve para cualquiera que lo tenga.", options: { everyone: "Todos", friends: "Solo amigos", nobody: "Nadie" }, default: "everyone" },
+  notifyFollow: { tab: "notifications", kind: "toggle", label: "Nuevos seguidores", description: "Alguien empezó a seguirte.", default: true },
+  notifyFriend: { tab: "notifications", kind: "toggle", label: "Nuevos amigos", description: "Alguien que sigues te siguió de vuelta.", default: true },
+  notifyAccepted: { tab: "notifications", kind: "toggle", label: "Retos aceptados", description: "Alguien aceptó tu reto. Los retos que te hacen llegan siempre; quién puede retarte se elige en Privacidad.", default: true },
 } as const satisfies Record<string, Setting>;
 
 export type SettingKey = keyof typeof SETTINGS;

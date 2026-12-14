@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/ui/theme-provider";
 import { site } from "@/config/site";
+import { InboxProvider } from "@/features/notifications/inbox";
 import "./globals.css";
 
 // Mona Sans (OFL), la misma de Koma: básico latino aquí y el resto del latino en -Ext, que solo baja si se usa
@@ -37,7 +39,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // suppressHydrationWarning: next-themes agrega .dark antes de hidratar (como Koma)
     <html lang="es" className={`${mona.variable} ${monaExt.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          {/* El canal personal vive aquí y no en cada página: navegar no lo corta ni parpadea la presencia */}
+          <InboxProvider>{children}</InboxProvider>
+          <Toaster />
+        </ThemeProvider>
       </body>
     </html>
   );
