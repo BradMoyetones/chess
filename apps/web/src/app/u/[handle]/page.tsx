@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getUser } from "@/features/auth/session";
-import { getProfile } from "@/features/profile/profiles";
+import { Flag } from "@/features/profile/flag";
+import { getPerson } from "@/features/profile/people";
+import { currentHandleOf, getProfile } from "@/features/profile/profiles";
+import { UserAvatar } from "@/features/profile/user-avatar";
 import { AppShell } from "@/features/shell/app-shell";
 import { CATEGORIES, getFollowers, getGames, getProfileByHandle, getRatings, getRecord, getRelation, PAGE_SIZE, provisional } from "@/features/social/queries";
 import { RelationButtons } from "@/features/social/relation-buttons";
@@ -34,7 +37,13 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
   const { handle } = await params;
   const page = Math.max(0, Number((await searchParams).page ?? 0) || 0);
   const profile = await getProfileByHandle(decodeURIComponent(handle));
-  if (!profile) notFound();
+  if (!profile) {
+    // Un handle que alguien dejó al cambiarse lleva a su perfil de ahora
+    const now = await currentHandleOf(decodeURIComponent(handle));
+    if (now) redirect(`/u/${encodeURIComponent(now)}`);
+    notFound();
+  }
+  const person = (await getPerson(profile.userId))!;
   const viewer = await getUser();
   const isMe = viewer?.id === profile.userId;
   const viewerHasProfile = !!viewer && !!(await getProfile(viewer.id));
@@ -49,10 +58,15 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
   return (
     <>
       <header className="mb-10 flex flex-wrap items-center gap-5">
-        <span aria-hidden className="grid size-20 place-items-center rounded-2xl bg-primary text-4xl font-extrabold text-primary-foreground">{profile.handle.slice(0, 1).toUpperCase()}</span>
+        <UserAvatar person={person} className="size-24 rounded-2xl text-4xl" />
         <div className="min-w-0 flex-1">
-          <h1 className="text-[36px] leading-[1.1] font-[750] tracking-[-0.035em] [font-stretch:108%]">{profile.handle}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="flex items-center gap-3 text-[36px] leading-[1.1] font-[750] tracking-[-0.035em] [font-stretch:108%]">
+            <span className="truncate">{profile.handle}</span>
+            <Flag country={person.country} size={24} />
+          </h1>
+          {person.name && <p className="mt-1 font-medium text-muted-foreground">{person.name}</p>}
+          {person.bio && <p className="mt-2 max-w-prose text-[15px]">{person.bio}</p>}
+          <p className="mt-2 text-sm text-muted-foreground">
             Desde {dateFmt.format(profile.createdAt)} · {followers} {followers === 1 ? "seguidor" : "seguidores"} · {record.total} partidas ({record.wins} ganadas, {record.draws} tablas, {record.losses} perdidas)
           </p>
         </div>

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, customType, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.ts";
 
 export * from "./auth-schema.ts";
@@ -18,10 +18,41 @@ export const userProfile = pgTable(
     /** Ajustes de quien juega (piezas, tablero, coordenadas…): los valida apps/web, así un ajuste nuevo no pide migración */
     preferences: jsonb("preferences").$type<Record<string, unknown>>().default({}).notNull(),
     puzzleRating: integer("puzzle_rating").default(1500).notNull(),
+    /** ISO 3166-1 alfa-2 en minúsculas (la bandera); null = no mostrar. Se propone con CF-IPCountry al crear el perfil */
+    country: text("country"),
+    bio: text("bio").default("").notNull(),
+    /** Mostrar el nombre de Crater ID en el perfil (por defecto sí: es la única forma de registrarse) */
+    showName: boolean("show_name").default(true).notNull(),
+    /** Cambios del handle completo (las mayúsculas no cuentan); el máximo lo pone apps/web */
+    handleChanges: integer("handle_changes").default(0).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [uniqueIndex("user_profile_handle_lower_idx").on(sql`lower(${table.handle})`)],
 );
+
+/** Handles que alguien dejó al cambiarlo: siguen siendo suyos (nadie más los toma) y /u/<viejo> lleva al actual */
+export const handleHistory = pgTable(
+  "handle_history",
+  {
+    handle: text("handle").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("handle_history_lower_idx").on(sql`lower(${table.handle})`), index("handle_history_user_idx").on(table.userId)],
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/** La foto que la persona subió al sitio: 256 px, encuadrada en el navegador (WebP, o PNG). Sin fila = la de Crater ID. */
+export const avatar = pgTable("avatar", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  image: bytea("image").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
 
 /** Subconjunto de la base de puzzles de Lichess (CC0): los más jugados de cada franja de rating. `moves` en UCI. */
 export const puzzle = pgTable(

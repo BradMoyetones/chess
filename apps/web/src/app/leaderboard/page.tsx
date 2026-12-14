@@ -2,6 +2,9 @@ import type { Category } from "@chess/contracts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Flag } from "@/features/profile/flag";
+import { peopleByIds } from "@/features/profile/people";
+import { UserAvatar } from "@/features/profile/user-avatar";
 import { AppShell } from "@/features/shell/app-shell";
 import { CATEGORIES, getLeaderboard, provisional } from "@/features/social/queries";
 
@@ -24,6 +27,7 @@ async function Board({ searchParams }: Pick<PageProps<"/leaderboard">, "searchPa
   const asked = (await searchParams).c;
   const category: Category = typeof asked === "string" && asked in CATEGORIES ? (asked as Category) : "blitz";
   const rows = await getLeaderboard(category);
+  const people = await peopleByIds(rows.map((r) => r.userId));
   return (
     <>
       <nav aria-label="Categoría" className="mb-6 flex w-fit rounded-[12px] bg-(--card-muted) p-1">
@@ -41,7 +45,11 @@ async function Board({ searchParams }: Pick<PageProps<"/leaderboard">, "searchPa
           {rows.map((r, i) => (
             <li key={r.userId} className="flex items-center gap-4 border-b border-(--border) px-4 py-3 last:border-0">
               <span className="w-6 text-end text-sm font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
-              <Link href={`/u/${encodeURIComponent(r.handle)}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{r.handle}</Link>
+              <Link href={`/u/${encodeURIComponent(r.handle)}`} className="flex min-w-0 flex-1 items-center gap-3 font-medium hover:underline">
+                <UserAvatar person={people.get(r.userId) ?? { handle: r.handle, image: null }} className="size-8 rounded-lg text-sm" />
+                <span className="truncate">{r.handle}</span>
+                <Flag country={people.get(r.userId)?.country} />
+              </Link>
               <span className="text-xs text-muted-foreground">{r.games} {r.games === 1 ? "partida" : "partidas"}</span>
               <span className="w-16 text-end text-lg font-extrabold tabular-nums">{Math.round(r.rating)}{provisional(r.deviation) ? "?" : ""}</span>
             </li>

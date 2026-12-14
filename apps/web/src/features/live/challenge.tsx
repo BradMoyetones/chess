@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { ChessBoard } from "@/features/board/chess-board";
 import { InitialAvatar, PlayerBar } from "@/features/board/player-bar";
+import type { PersonCard } from "@/features/profile/people";
+import { UserAvatar } from "@/features/profile/user-avatar";
 import { usePreferences } from "@/features/preferences/provider";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -17,7 +19,7 @@ import type { GameView } from "./games";
 const START = positionOf(START_FEN);
 const tcLabel = ({ base, increment }: { base: number; increment: number }) => (increment ? `${base / 60} | ${increment}` : `${base / 60} min`);
 
-export function Challenge({ view, me }: { view: GameView; me: { id: string; handle: string } | null }) {
+export function Challenge({ view, me }: { view: GameView; me: PersonCard | null }) {
   const { prefs } = usePreferences();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -40,9 +42,9 @@ export function Challenge({ view, me }: { view: GameView; me: { id: string; hand
   return (
     <GameLayout
       outside={prefs.coordinates === "outside"}
-      top={<PlayerBar name={mine ? "Esperando rival…" : host.handle} avatar={<InitialAvatar name={mine ? "?" : host.handle} />} color={myColor === "white" ? "black" : "white"} pieceSet={prefs.pieceSet} />}
+      top={<PlayerBar name={mine ? "Esperando rival…" : host.handle} {...(mine ? {} : { country: host.country })} avatar={mine ? <InitialAvatar name="?" /> : <UserAvatar person={host} />} color={myColor === "white" ? "black" : "white"} pieceSet={prefs.pieceSet} />}
       board={<ChessBoard pieces={START.pieces} orientation={myColor} />}
-      bottom={<PlayerBar name={me?.handle ?? "Tú"} avatar={<InitialAvatar name={me?.handle ?? "T"} />} color={myColor} pieceSet={prefs.pieceSet} />}
+      bottom={<PlayerBar name={me?.handle ?? "Tú"} country={me?.country} avatar={me ? <UserAvatar person={me} /> : <InitialAvatar name="T" />} color={myColor} pieceSet={prefs.pieceSet} />}
       panel={
         <Panel
           icon={Swords}

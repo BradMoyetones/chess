@@ -43,6 +43,13 @@
       "when": 1797143551513,
       "tag": "0005_tired_paladin",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797212084545,
+      "tag": "0006_wakeful_stephen_strange",
+      "breakpoints": true
     }
   ]
 }

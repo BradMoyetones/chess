@@ -400,12 +400,31 @@ Commits 1255634 (colas de emparejamiento: oleadas cada 1 s, ventana ±100 que se
 3. Revisión de partida: precisión por jugada y por partida (fórmula de Lichess, reimplementada desde la matemática porque lila es AGPL), calculada en el navegador.
 4. Retirar `apps/chess-test` y `apps/server` cuando `web` + `realtime` los cubran.
 
-### Fase 6: Publicar el framework · **preparada en local (2026-12-13); falta producción**
-Decidido con Brad: se mantiene `@chess-fw/*` (`@chess` está ocupado en npm) y el sitio va en **chess.cratercore.com**. Hecho: 3e6879c (los cuatro paquetes fijos a 4.0.0 con changesets; READMEs al día), fdbf121 (docs en `/docs` con ejemplos vanilla, React, Svelte y Node), 004d824 (imágenes de `web` y `realtime` probadas en local, `compose.prod.yaml` para Coolify con realtime en `/ws`, migraciones al arrancar, workflow de deploy con prueba de humo). Falta, con la orden de Brad: push y merge a main; publicar en npm (el workflow Release usa provenance: configurar trusted publishing de `@chess-fw/*` en npmjs o un `NPM_TOKEN`); en producción, la base `chess` con su rol en crater-id-postgres, la app en Coolify con los dos dominios y sus variables, el DNS de chess.cratercore.com, el cliente OAuth «Chess» en id.cratercore.com, cargar los puzzles y los secretos del deploy en GitHub.
+### Fase 6: Publicar el framework · **hecha (2026-12-13)**
+Decidido con Brad: se mantiene `@chess-fw/*` (`@chess` está ocupado en npm) y el sitio va en **chess.cratercore.com**. Commits 3e6879c (los cuatro paquetes fijos con changesets; READMEs al día), fdbf121 (docs en `/docs` con ejemplos vanilla, React, Svelte y Node), 004d824 (imágenes de `web` y `realtime`, `compose.prod.yaml` para Coolify con realtime en `/ws`, migraciones al arrancar, workflow de deploy con prueba de humo). PR #9 a #13 mergeados a `main`; no quedan ramas viejas.
 
-1. Sitio de docs con ejemplos vanilla, React, Svelte y Node.
-2. `@chess-fw/core|board|react|engine` 4.0.0 estables con changesets y provenance.
-3. Despliegue de `web` + `realtime` en Coolify (como Koma); dominio por decidir.
+1. Sitio de docs con ejemplos vanilla, React, Svelte y Node. **Hecho.**
+2. `@chess-fw/core|board|react|engine` **4.0.1** en npm, publicados por el workflow Release con trusted publishing y provenance (SLSA). `core` 4.0.0 quedó colgado validando en npm, por eso los cuatro saltaron a 4.0.1 (mismo código). Cada versión nueva: changeset + entrada en `content/changelog/` → merge → PR «version packages» → merge → publica sola. **Hecho.**
+3. Despliegue de `web` + `realtime` en Coolify (app Compose `chess`, realtime en `/ws`), base `chess` con su rol en crater-id-postgres, cliente OAuth «Chess» en id.cratercore.com, 97 118 puzzles cargados y deploy automático tras el CI de `main`. **Hecho.**
+
+### Fase 7: Identidad, social y chat en vivo · **en curso (desde 2026-12-13)**
+Propuesta maquetada aprobada por Brad (artifact «Propuesta Chess Fase 7»). Lo visto en chess.com y lichess: submenús de la barra lateral, perfil con tarjetas por ritmo, historial con miniaturas y filtros, chat a la izquierda con atajos. Absorbe los cuatro pendientes de la Fase 5.
+
+Decidido con Brad (2026-12-13):
+- **Nombre de usuario:** se puede cambiar completo, **hasta 3 veces**; las mayúsculas se cambian libres y no cuentan. Los nombres viejos quedan reservados para la misma persona y `/u/<viejo>` redirige al actual. Se compara siempre sin distinguir mayúsculas.
+- **Nombre real** de Crater ID: visible por defecto en el perfil y las partidas (es la única forma de registrarse); se puede ocultar en Privacidad.
+- **Chat:** por defecto escribe cualquiera; opciones: solo amigos o nadie. Sin chat de espectadores: la pestaña Espectadores solo lista quién mira.
+- **Notificaciones** solo en la web, sin correo.
+- **País** propuesto con `CF-IPCountry` al crear el perfil; se cambia o se oculta. Banderas con world-flags-sprite (MIT).
+- **Invitados** (como chess.com): jugar en línea sin registrarse, con el plugin `anonymous` de Better Auth. Solo partidas sin rating, sin chat libre (solo las frases rápidas), sin seguir ni notificaciones; nombre `Invitado-XXXX`. Al crear la cuenta con Crater ID, sus partidas pasan a la cuenta nueva.
+
+1. **7.1 Identidad:** handle con mayúsculas y cambios contados · `UserAvatar` en todas partes (foto propia → Crater ID → inicial) · nombre de Crater ID visible · subir foto (S3 como Koma) · país y bandera · bio · Ajustes en pestañas (`DetailTabs`) con Perfil, Tablero, Jugar, Análisis, Privacidad y la tarjeta de Crater ID.
+2. **7.2 Navegación:** `navigation-menu` en la cabecera de vidrio (Jugar, Entrenar, Comunidad, Framework) · submenús en la barra lateral · acordeón en el celular · menú del avatar · lugar para la campana.
+3. **7.3 Perfil e historial:** cabecera nueva · pestañas Resumen, Partidas, Estadísticas (gráfica del rating con evilcharts) y Amigos · historial con miniaturas, filtros y búsqueda por rival.
+4. **7.4 Social y notificaciones:** amigos = se siguen los dos · tabla `notification`, campana y `/notifications` · canal personal en `realtime` (presencia, avisos, retos entrantes) · quién está en línea · retar desde el perfil y desde Amigos · pestaña Amigos en Jugar.
+5. **7.5 Chat de partida:** mensaje `chat` en `contracts` y tabla `game_chat` · columna izquierda con el registro de eventos · Frimousse y frases rápidas · privacidad, silenciar y bloquear · versión móvil.
+6. **7.6 Invitados:** plugin `anonymous`, cola y retos sin rating, traspaso de partidas al registrarse.
+7. **7.7 Cierre:** RD por inactividad (Glicko-2) · revisión a 360, 768 y 1440 en claro y oscuro · prueba real con dos cuentas y un invitado · changeset y novedades.
 
 ### Más adelante (fuera de este roadmap)
 - **Benchmarks del framework** (Brad, 2026-12-12): medir cuánto aguanta, con jugadas/s, análisis de posiciones/s, PGN grandes (parse y write), árboles con miles de variantes, memoria de las cachés y renders por jugada en React. Después, reescribir la lógica donde haga falta. El candidato principal es `rules.ts`: hoy crea una instancia de chess.js por cada posición, así que la salida es un generador de jugadas propio, verificado con el mismo perft.
@@ -430,8 +449,8 @@ Decidido con Brad: se mantiene `@chess-fw/*` (`@chess` está ocupado en npm) y e
 
 ## 5. Decisiones pendientes de Brad
 
-1. **Nombre y dominio** del sitio.
-2. **Nombre npm:** ¿se mantiene `@chess-fw/*`?
+1. ~~Nombre y dominio~~ **Decidido:** chess.cratercore.com.
+2. ~~Nombre npm~~ **Decidido:** se mantiene `@chess-fw/*`.
 3. ~~Transporte realtime~~ **Decidido (2026-12-13):** `ws` + protocolo propio versionado.
 4. ~~Assets~~ **Decidido:** Rhos contorno (por defecto) y Rhos madera contorno, con temas como datos (§2.8). Falta elegir el pack de sonidos.
 

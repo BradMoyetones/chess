@@ -12,7 +12,9 @@ import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
 import { NavControls } from "@/features/board/nav-controls";
-import { InitialAvatar, PlayerBar } from "@/features/board/player-bar";
+import { PlayerBar } from "@/features/board/player-bar";
+import type { PersonCard } from "@/features/profile/people";
+import { UserAvatar } from "@/features/profile/user-avatar";
 import { endText } from "@/features/board/status";
 import { usePreferences } from "@/features/preferences/provider";
 import { GameLayout } from "@/features/shell/game-layout";
@@ -24,7 +26,8 @@ const CLOCK = "flex h-10 min-w-[118px] items-center justify-end rounded-lg bg-fo
 const other = (c: Color): Color => (c === "white" ? "black" : "white");
 const tcLabel = ({ base, increment }: { base: number; increment: number }) => (increment ? `${base / 60} | ${increment}` : `${base / 60} min`);
 
-export function LiveGame({ id }: { id: string }) {
+/** `people`: foto y bandera de cada jugador por id (las trae la página; `realtime` solo manda nombre y rating) */
+export function LiveGame({ id, people }: { id: string; people: Readonly<Record<string, PersonCard>> }) {
   const { prefs } = usePreferences();
   const router = useRouter();
   const sound = prefs.sound ? prefs.soundSet : null;
@@ -52,10 +55,10 @@ export function LiveGame({ id }: { id: string }) {
       </main>
     );
   }
-  return <Board key={game.getSnapshot().tree.fen + info.id} game={game} info={info} send={send} sound={sound} />;
+  return <Board key={game.getSnapshot().tree.fen + info.id} game={game} info={info} send={send} sound={sound} people={people} />;
 }
 
-function Board({ game, info, send, sound }: { game: Game; info: LiveInfo; send: ReturnType<typeof useLiveGame>["send"]; sound: string | null }) {
+function Board({ game, info, send, sound, people }: { game: Game; info: LiveInfo; send: ReturnType<typeof useLiveGame>["send"]; sound: string | null; people: Readonly<Record<string, PersonCard>> }) {
   const { prefs } = usePreferences();
   const live = useStore(game, (s) => s.live);
   const viewed = useStore(game, (s) => s.viewed);
@@ -105,8 +108,9 @@ function Board({ game, info, send, sound }: { game: Game; info: LiveInfo; send: 
     return (
       <PlayerBar
         name={p.name}
+        country={people[p.id]?.country}
         {...(rating !== undefined ? { rating } : {})}
-        avatar={<InitialAvatar name={p.name} />}
+        avatar={<UserAvatar person={people[p.id] ?? { handle: p.name, image: null }} />}
         color={color}
         material={viewed.material}
         pieceSet={prefs.pieceSet}

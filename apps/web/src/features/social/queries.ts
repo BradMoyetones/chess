@@ -3,6 +3,7 @@ import type { Category } from "@chess/contracts";
 import { block, db, follow, game, rating, userProfile } from "@chess/db";
 import { and, count, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { cache } from "react";
+import { card, peopleByIds, type PersonCard } from "@/features/profile/people";
 
 export const CATEGORIES = { bullet: "Bala", blitz: "Blitz", rapid: "Rápida", classical: "Clásica" } as const satisfies Record<Category, string>;
 /** Provisional mientras la desviación sea alta (lichess: RD ≥ 110) */
@@ -86,6 +87,13 @@ export async function getRelation(me: string, target: string) {
 export async function getFollowers(target: string) {
   const [r] = await db.select({ n: count() }).from(follow).where(eq(follow.targetId, target));
   return Number(r?.n ?? 0);
+}
+
+/** A quién bloqueó `userId`, lo más reciente primero (Ajustes → Privacidad) */
+export async function getBlocked(userId: string): Promise<PersonCard[]> {
+  const rows = await db.select({ id: block.targetId }).from(block).where(eq(block.userId, userId)).orderBy(desc(block.createdAt));
+  const people = await peopleByIds(rows.map((r) => r.id));
+  return rows.flatMap((r) => { const p = people.get(r.id); return p ? [card(p)] : []; });
 }
 
 /** Si alguno bloqueó al otro (para no emparejar ni aceptar retos) */

@@ -1,12 +1,13 @@
 // Las vistas de juego (jugar, puzzles, análisis, editor, ajustes) con el reparto de chess.com: barra lateral fija a la
 // izquierda (170 px; solo íconos en pantallas medianas) y el contenido a todo el alto. En móvil, el header de Koma.
-import { LogIn, Settings, UserRound } from "lucide-react";
+import { LogIn, Settings } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { site } from "@/config/site";
 import { getUser } from "@/features/auth/session";
 import { SignOutButton } from "@/features/auth/sign-out-button";
-import { getProfile } from "@/features/profile/profiles";
+import { getPerson } from "@/features/profile/people";
+import { UserAvatar } from "@/features/profile/user-avatar";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
 import { NAV } from "./nav";
 import { NavIcon } from "./nav-icons";
@@ -58,13 +59,13 @@ async function Account({ path }: { path: string }) {
         <span className={label}>Entrar</span>
       </Link>
     );
-  const profile = await getProfile(user.id);
+  const profile = await getPerson(user.id);
   return (
     <>
       {profile ? (
         <>
           <Link href={`/u/${encodeURIComponent(profile.handle)}`} aria-current={path === "/u" ? "page" : undefined} title="Tu perfil" className={item}>
-            <UserRound className="size-5 shrink-0" aria-hidden />
+            <UserAvatar person={profile} className="size-6 rounded-md text-xs" />
             <span className={`${label} truncate`}>{profile.handle}</span>
           </Link>
           <Link href="/settings" aria-current={path === "/settings" ? "page" : undefined} title="Ajustes" className={item}>

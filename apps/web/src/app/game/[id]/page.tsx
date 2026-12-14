@@ -7,7 +7,7 @@ import { getGameView } from "@/features/live/games";
 import { LiveGame } from "@/features/live/live-game";
 import { getPreferences } from "@/features/preferences/get";
 import { PreferencesProvider } from "@/features/preferences/provider";
-import { getProfile } from "@/features/profile/profiles";
+import { card, getPerson } from "@/features/profile/people";
 import { AppShell } from "@/features/shell/app-shell";
 
 export const metadata: Metadata = { title: "Partida", robots: { index: false, follow: false } };
@@ -27,10 +27,11 @@ async function Game({ params }: { params: PageProps<"/game/[id]">["params"] }) {
   const view = await getGameView(id);
   if (!view) notFound();
   const user = await getUser();
-  const profile = user && (await getProfile(user.id));
+  const me = user && (await getPerson(user.id));
+  const people = Object.fromEntries([view.white, view.black].flatMap((s) => (s ? [[s.id, s] as const] : [])));
   return (
     <PreferencesProvider initial={await getPreferences()}>
-      {view.status === "open" ? <Challenge view={view} me={user && profile ? { id: user.id, handle: profile.handle } : null} /> : <LiveGame id={view.id} />}
+      {view.status === "open" ? <Challenge view={view} me={me ? card(me) : null} /> : <LiveGame id={view.id} people={people} />}
     </PreferencesProvider>
   );
 }

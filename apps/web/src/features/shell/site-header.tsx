@@ -6,7 +6,9 @@ import { site } from "@/config/site";
 import { getUser } from "@/features/auth/session";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
+import { getPerson } from "@/features/profile/people";
 import { getProfile } from "@/features/profile/profiles";
+import { UserAvatar } from "@/features/profile/user-avatar";
 import { MobileMenu } from "./mobile-menu";
 import { menuItem, NAV } from "./nav";
 
@@ -66,13 +68,18 @@ function GuestActions() {
 async function HeaderActions() {
   const user = await getUser();
   if (!user) return <GuestActions />;
-  const profile = await getProfile(user.id);
+  const profile = await getPerson(user.id);
   return (
     <>
       <SignOutButton className="hidden size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground sm:inline-flex" />
-      <Link href={profile ? "/settings" : "/signup"} className={`${primaryBtn} max-[380px]:hidden`}>
-        {profile?.handle ?? "Elige tu nombre"}
-      </Link>
+      {profile ? (
+        <Link href={`/u/${encodeURIComponent(profile.handle)}`} title="Tu perfil" className="flex items-center gap-2 rounded-xl py-1 ps-1 pe-3 text-sm font-semibold transition-colors hover:bg-foreground/5 max-[380px]:pe-1">
+          <UserAvatar person={profile} className="size-8 rounded-lg text-sm" />
+          <span className="max-w-32 truncate max-[380px]:hidden">{profile.handle}</span>
+        </Link>
+      ) : (
+        <Link href="/signup" className={`${primaryBtn} max-[380px]:hidden`}>Elige tu nombre</Link>
+      )}
     </>
   );
 }
