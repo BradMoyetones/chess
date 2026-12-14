@@ -29,21 +29,25 @@ export function FollowLists({ lists, owner }: { lists: Record<View, PersonCard[]
           </button>
         ))}
       </div>
-      {people.length === 0 ? (
-        <p className="rounded-2xl px-4 py-10 text-center text-sm text-muted-foreground ring-1 ring-(--border)">{empty}</p>
-      ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {people.map((p) => (
-            <li key={p.id}>
-              <Link href={`/u/${encodeURIComponent(p.handle)}`} className="flex items-center gap-3 rounded-xl p-3 ring-1 ring-(--border) transition-colors hover:bg-foreground/[0.03]">
-                <UserAvatar person={p} className="size-10 rounded-[10px]" />
-                <span className="min-w-0 truncate font-semibold">{p.handle}</span>
-                <Flag country={p.country} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PeopleGrid people={people} empty={empty} />
     </div>
+  );
+}
+
+/** Personas en tarjetas con su enlace (también en Comunidad → Amigos y Buscar personas) */
+export function PeopleGrid({ people, empty }: { people: readonly PersonCard[]; empty: string }) {
+  if (people.length === 0) return <p className="rounded-2xl px-4 py-10 text-center text-sm text-muted-foreground ring-1 ring-(--border)">{empty}</p>;
+  return (
+    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {people.map((p) => (
+        <li key={p.id}>
+          <Link href={`/u/${encodeURIComponent(p.handle)}`} className="flex items-center gap-3 rounded-xl p-3 ring-1 ring-(--border) transition-colors hover:bg-foreground/[0.03]">
+            <UserAvatar person={p} className="size-10 rounded-[10px]" />
+            <span className="min-w-0 truncate font-semibold">{p.handle}</span>
+            <Flag country={p.country} />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -48,6 +48,8 @@ export const clientMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ping"), t: z.number() }),
   /** Emparejamiento rápido: entrar a la cola de un ritmo de la rejilla (`join` lleva ritmo y rating), o salir */
   z.object({ type: z.literal("pool"), action: z.enum(["join", "leave"]), timeControl: timeControl.optional(), rated: z.boolean().optional() }),
+  /** El canal personal, abierto mientras se navega: presencia de los amigos y avisos al instante */
+  z.object({ type: z.literal("inbox") }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 
@@ -76,6 +78,19 @@ export const gameState = z.object({
 });
 export type GameState = z.infer<typeof gameState>;
 
+/** Un aviso de la campana tal como se pinta: quién, qué y, si es un reto, cuál. Lo arma el sitio y `realtime` lo reenvía */
+export const notice = z.object({
+  id: z.number().int(),
+  kind: z.enum(["follow", "friend", "challenge", "accepted"]),
+  actor: z.object({ id: z.string(), handle: z.string(), image: z.string().nullable(), country: z.string().nullable() }),
+  game: z.object({ id: gameId, base: z.number().int(), increment: z.number().int(), rated: z.boolean() }).nullable(),
+  at: z.number(),
+});
+export type Notice = z.infer<typeof notice>;
+/** Lo que el sitio publica con pg_notify en INBOX_CHANNEL: a quién va y el aviso */
+export const inboxPayload = z.object({ to: z.string(), notice });
+export const INBOX_CHANNEL = "chess_inbox";
+
 // Servidor → cliente. Todos los que cambian la partida llevan `v`.
 const versioned = { v: z.number().int().min(1) };
 export const serverMessage = z.discriminatedUnion("type", [
@@ -92,6 +107,10 @@ export const serverMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("pong"), t: z.number() }),
   /** La cola: esperando, fuera, o emparejado (con la partida nueva) */
   z.object({ type: z.literal("pool"), status: z.enum(["waiting", "left", "paired"]), game: gameId.optional() }),
+  /** Canal personal: los amigos en línea al abrirlo, luego cada cambio, y los avisos nuevos */
+  z.object({ type: z.literal("friends"), online: z.array(z.string()) }),
+  z.object({ type: z.literal("friend"), id: z.string(), online: z.boolean() }),
+  z.object({ type: z.literal("notice"), notice }),
   z.object({ type: z.literal("error"), code: z.enum(["bad-message", "not-found", "not-your-turn", "illegal", "not-player", "ended"]), message: z.string() }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessage>;

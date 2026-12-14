@@ -31,8 +31,11 @@ export const NAV: NavEntry[] = [
     href: "/leaderboard",
     label: "Comunidad",
     icon: "community",
-    // En la 7.4 se suman Amigos y Buscar personas
-    items: [{ href: "/leaderboard", label: "Clasificación", description: "Los mejores de cada ritmo" }],
+    items: [
+      { href: "/friends", label: "Amigos", description: "Quién está en línea, retar y ver partidas" },
+      { href: "/leaderboard", label: "Clasificación", description: "Los mejores de cada ritmo" },
+      { href: "/friends?tab=search", label: "Buscar personas", description: "Por nombre de usuario" },
+    ],
   },
   {
     href: "/docs",

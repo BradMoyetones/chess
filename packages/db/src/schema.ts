@@ -25,6 +25,8 @@ export const userProfile = pgTable(
     showName: boolean("show_name").default(true).notNull(),
     /** Cambios del handle completo (las mayúsculas no cuentan); el máximo lo pone apps/web */
     handleChanges: integer("handle_changes").default(0).notNull(),
+    /** La última vez que tuvo el sitio abierto (lo pone `realtime` con el canal personal): «última vez en línea» */
+    lastSeenAt: timestamp("last_seen_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [uniqueIndex("user_profile_handle_lower_idx").on(sql`lower(${table.handle})`)],
@@ -99,10 +101,13 @@ export const game = pgTable(
     blackId: text("black_id").references(() => user.id, { onDelete: "set null" }),
     /** Quien creó el reto */
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** El reto directo (desde un perfil o Amigos): solo esta persona lo acepta o rechaza. Null = reto por enlace */
+    invitedId: text("invited_id").references(() => user.id, { onDelete: "set null" }),
     base: integer("base").notNull(),
     increment: integer("increment").notNull(),
     rated: boolean("rated").notNull(),
-    status: text("status").$type<"open" | "playing" | "ended">().notNull(),
+    /** `declined`: la persona invitada rechazó el reto directo */
+    status: text("status").$type<"open" | "playing" | "ended" | "declined">().notNull(),
     moves: text("moves").default("").notNull(),
     whiteMs: integer("white_ms"),
     blackMs: integer("black_ms"),
@@ -158,4 +163,26 @@ export const block = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.targetId] }), index("block_target_idx").on(table.targetId)],
+);
+
+/**
+ * Los avisos de la campana (solo en el sitio, sin correo): `follow` te empezó a seguir, `friend` ahora son amigos,
+ * `challenge` te retó y `accepted` aceptó tu reto. El reto borrado (cancelado) se lleva su aviso.
+ */
+export const notification = pgTable(
+  "notification",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"follow" | "friend" | "challenge" | "accepted">().notNull(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    gameId: text("game_id").references(() => game.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("notification_user_idx").on(table.userId, table.createdAt)],
 );

@@ -4,7 +4,7 @@
 import { createGame, positionOf, START_FEN, type Color } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
 import { categoryOf, TIME_CONTROLS } from "@chess/contracts";
-import { Bot as BotIcon, Flag, RotateCcw, Swords, Undo2, Users, Zap } from "lucide-react";
+import { Bot as BotIcon, Flag, RotateCcw, Search, Swords, Undo2, Users, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -18,7 +18,10 @@ import { useEngine } from "@/features/engine/use-engine";
 import { usePreferences } from "@/features/preferences/provider";
 import { playSound } from "@/features/sound/sounds";
 import { createChallenge } from "@/features/live/actions";
+import { CATEGORY, TimeControlPicker } from "@/features/live/time-control-picker";
 import { usePool } from "@/features/live/use-pool";
+import { FriendList } from "@/features/social/friend-list";
+import type { FriendInfo } from "@/features/social/friends";
 import { Choice, Note, Switch } from "@/features/settings/ui";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
@@ -27,13 +30,12 @@ import { BOTS, botOf, type Bot } from "./bots";
 
 const SIDES = { white: "Blancas", random: "Al azar", black: "Negras" } as const;
 const MODES = { quick: "Partida rápida", bots: "Bots", friend: "Con un amigo" } as const;
-const CATEGORY = { bullet: "Bala", blitz: "Blitz", rapid: "Rápida", classical: "Clásica" } as const;
-const tcLabel = ({ base, increment }: { base: number; increment: number }) => (increment ? `${base / 60} | ${increment}` : `${base / 60} min`);
 type Side = keyof typeof SIDES;
 const START = positionOf(START_FEN);
 
-/** `initialMode`: el de ?mode= en la URL, si es uno de MODES */
-export function PlayView({ me, signedIn, initialMode }: { me: string; signedIn: boolean; initialMode?: string }) {
+/** `initialMode`: el de ?mode= en la URL, si es uno de MODES. `friends`: para la pestaña Amigos (null sin sesión) */
+export function PlayView({ me, signedIn, initialMode, friends }: { me: string; signedIn: boolean; initialMode?: string; friends: readonly FriendInfo[] | null }) {
+  const [pane, setPane] = useState<"new" | "friends">("new");
   const { prefs } = usePreferences();
   const router = useRouter();
   const [mode, setMode] = useState<keyof typeof MODES>(initialMode && Object.hasOwn(MODES, initialMode) ? (initialMode as keyof typeof MODES) : signedIn ? "quick" : "bots");
@@ -83,7 +85,7 @@ export function PlayView({ me, signedIn, initialMode }: { me: string; signedIn: 
           icon={mode === "bots" ? BotIcon : mode === "quick" ? Zap : Users}
           title={mode === "bots" ? "Jugar contra bots" : mode === "quick" ? "Partida rápida" : "Jugar con un amigo"}
           footer={
-            mode === "bots" ? (
+            pane === "friends" ? null : mode === "bots" ? (
               <button type="button" className={btn.big} onClick={() => start()}>Jugar</button>
             ) : !signedIn ? (
               <Link href="/login?next=/play" className={btn.big}>Entrar para jugar</Link>
@@ -98,6 +100,28 @@ export function PlayView({ me, signedIn, initialMode }: { me: string; signedIn: 
             )
           }
         >
+          {friends && (
+            <div role="tablist" aria-label="Panel" className="flex border-b border-(--border) px-3">
+              {(["new", "friends"] as const).map((p) => (
+                <button key={p} type="button" role="tab" aria-selected={pane === p} onClick={() => setPane(p)}
+                  className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground aria-selected:border-foreground aria-selected:text-foreground">
+                  {p === "new" ? "Nueva partida" : "Amigos"}
+                  {p === "friends" && <span className="rounded-full bg-foreground/[0.07] px-1.5 text-xs tabular-nums">{friends.length}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {pane === "friends" && friends ? (
+            <>
+              <Link href="/friends?tab=search" className="mx-4 mt-3 flex h-10 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground ring-1 ring-(--border) transition-colors hover:text-foreground">
+                <Search className="size-4" aria-hidden /> Buscar personas
+              </Link>
+              <div className="py-1.5">
+                <FriendList friends={friends} empty="Aún no tienes amigos: son las personas que se siguen contigo. Búscalas y síguelas." />
+              </div>
+            </>
+          ) : (
+          <>
           <div className="border-b border-(--border) p-3">
             <Choice value={mode} options={MODES} label="Modo" onChange={(m) => { pool.stop(); setMode(m); }} />
           </div>
@@ -105,15 +129,7 @@ export function PlayView({ me, signedIn, initialMode }: { me: string; signedIn: 
             <div className="flex flex-col gap-5 p-4">
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium">Ritmo</p>
-                <div role="radiogroup" aria-label="Ritmo" className="grid grid-cols-3 gap-2">
-                  {TIME_CONTROLS.map((t, i) => (
-                    <button key={i} type="button" role="radio" aria-checked={i === tc} onClick={() => setTc(i)}
-                      className="flex flex-col items-center rounded-xl p-2.5 ring-1 ring-(--border) transition hover:bg-foreground/5 aria-checked:bg-foreground/[0.06] aria-checked:ring-2 aria-checked:ring-primary">
-                      <span className="text-sm font-semibold">{tcLabel(t)}</span>
-                      <span className="text-xs text-muted-foreground">{CATEGORY[categoryOf(t)]}</span>
-                    </button>
-                  ))}
-                </div>
+                <TimeControlPicker value={tc} onChange={setTc} />
               </div>
               {mode === "friend" && (
                 <div className="flex flex-col gap-2">
@@ -167,6 +183,8 @@ export function PlayView({ me, signedIn, initialMode }: { me: string; signedIn: 
             <p className="text-sm font-medium">Juegas con</p>
             <Choice value={side} options={SIDES} label="Juegas con" onChange={setSide} />
           </div>
+          </>
+          )}
           </>
           )}
         </Panel>

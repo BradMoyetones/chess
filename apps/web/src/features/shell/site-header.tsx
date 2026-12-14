@@ -5,6 +5,7 @@ import { Suspense, type CSSProperties } from "react";
 import { site } from "@/config/site";
 import { getUser } from "@/features/auth/session";
 import { ThemeToggle } from "@/features/theme/theme-toggle";
+import { Bell } from "@/features/notifications/bell";
 import { getPerson } from "@/features/profile/people";
 import { AccountMenu } from "./account-menu";
 import { HeaderNav } from "./main-nav";
@@ -63,7 +64,12 @@ async function HeaderActions() {
   const user = await getUser();
   if (!user) return <GuestActions />;
   const person = await getPerson(user.id);
-  return person ? <AccountMenu person={person} place="header" /> : <Link href="/signup" className={`${primaryBtn} max-[380px]:hidden`}>Elige tu nombre</Link>;
+  return person ? (
+    <>
+      <Bell place="header" />
+      <AccountMenu person={person} place="header" />
+    </>
+  ) : <Link href="/signup" className={`${primaryBtn} max-[380px]:hidden`}>Elige tu nombre</Link>;
 }
 
 function GuestMenu() {

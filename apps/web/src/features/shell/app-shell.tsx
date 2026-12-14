@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 import { site } from "@/config/site";
 import { getUser } from "@/features/auth/session";
+import { Bell } from "@/features/notifications/bell";
 import { getPerson } from "@/features/profile/people";
 import { AccountMenu } from "./account-menu";
 import { CollapseButton, SideNav, ThemeButton } from "./main-nav";
@@ -75,15 +76,22 @@ async function Account({ path }: { path: string }) {
     );
   const person = await getPerson(user.id);
   return (
-    <SidebarMenuItem>
-      {person ? (
-        <AccountMenu person={person} place="sidebar" />
-      ) : (
-        <SidebarMenuButton render={<Link href="/signup" />} tooltip="Elige tu nombre" className="font-semibold">
-          <Settings aria-hidden />
-          <span>Elige tu nombre</span>
-        </SidebarMenuButton>
+    <>
+      {person && (
+        <SidebarMenuItem>
+          <Bell place="sidebar" />
+        </SidebarMenuItem>
       )}
-    </SidebarMenuItem>
+      <SidebarMenuItem>
+        {person ? (
+          <AccountMenu person={person} place="sidebar" />
+        ) : (
+          <SidebarMenuButton render={<Link href="/signup" />} tooltip="Elige tu nombre" className="font-semibold">
+            <Settings aria-hidden />
+            <span>Elige tu nombre</span>
+          </SidebarMenuButton>
+        )}
+      </SidebarMenuItem>
+    </>
   );
 }

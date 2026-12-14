@@ -1,9 +1,8 @@
 "use client";
 // El menú del avatar (propuesta de la Fase 7): Perfil, Ajustes, Tema y Salir. Al pie de la barra lateral se abre a la
 // derecha, como en el prototipo; en la cabecera de vidrio, hacia abajo. Amigos se suma en la 7.4.
-import { ChevronsUpDown, LogOut, Palette, Settings, UserRound } from "lucide-react";
+import { ChevronsUpDown, LogOut, Palette, Settings, UserRound, Users } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +23,6 @@ import { UserAvatar } from "@/features/profile/user-avatar";
 const THEMES = { light: "Claro", dark: "Oscuro", system: "Sistema" } as const;
 
 export function AccountMenu({ person, place }: { person: { handle: string; image: string | null }; place: "sidebar" | "header" }) {
-  const router = useRouter();
   const { theme, setTheme } = useTheme();
   const themeName = THEMES[(theme ?? "system") as keyof typeof THEMES] ?? THEMES.system;
   return (
@@ -49,6 +47,10 @@ export function AccountMenu({ person, place }: { person: { handle: string; image
           <UserRound aria-hidden />
           Perfil
         </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/friends" />}>
+          <Users aria-hidden />
+          Amigos
+        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings" />}>
           <Settings aria-hidden />
           Ajustes
@@ -71,7 +73,8 @@ export function AccountMenu({ person, place }: { person: { handle: string; image
           variant="destructive"
           onClick={async () => {
             await authClient.signOut();
-            router.refresh();
+            // Recarga entera: así también se cierra el canal personal (presencia y avisos) de la sesión que se fue
+            location.reload();
           }}
         >
           <LogOut aria-hidden />

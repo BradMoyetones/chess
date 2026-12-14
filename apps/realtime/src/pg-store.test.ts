@@ -1,9 +1,9 @@
 // Contra el Postgres local (DATABASE_URL); sin base, se salta. Crea y borra sus propios usuarios de prueba.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { newGameId } from "@chess/contracts";
-import { db, game, rating, user, userProfile } from "@chess/db";
-import { eq, inArray } from "drizzle-orm";
+import { INBOX_CHANNEL, newGameId, type Notice } from "@chess/contracts";
+import { db, follow, game, rating, user, userProfile } from "@chess/db";
+import { eq, inArray, sql } from "drizzle-orm";
 import { pgStore } from "./pg-store.ts";
 
 const skip = !process.env.DATABASE_URL && "sin DATABASE_URL";
@@ -51,4 +51,25 @@ test("carga, guarda jugadas, cuenta el rating una sola vez y crea la revancha", 
   games.push(next);
   const [row] = await db.select().from(game).where(eq(game.id, next));
   assert.deepEqual([row?.whiteId, row?.blackId, row?.status], [B, A, "playing"]);
+});
+
+test("amigos = se siguen los dos, «visto» y los avisos de pg_notify", { skip }, async () => {
+  const store = pgStore();
+  await db.insert(follow).values({ userId: A, targetId: B });
+  assert.deepEqual(await store.friendsOf(A), []);
+  await db.insert(follow).values({ userId: B, targetId: A });
+  assert.deepEqual(await store.friendsOf(A), [B]);
+
+  await store.seen([A]);
+  const [p] = await db.select({ at: userProfile.lastSeenAt }).from(userProfile).where(eq(userProfile.userId, A));
+  assert.ok(p?.at && Date.now() - p.at.getTime() < 60_000);
+
+  const got = new Promise<[string, Notice]>((resolve) => {
+    const stop = store.onNotice((to, n) => (stop(), resolve([to, n])));
+  });
+  const notice: Notice = { id: 7, kind: "friend", actor: { id: B, handle: "rt_test_b", image: null, country: null }, game: null, at: 1 };
+  // La conexión del LISTEN tarda un momento en abrirse
+  await new Promise((r) => setTimeout(r, 500));
+  await db.execute(sql`select pg_notify(${INBOX_CHANNEL}, ${JSON.stringify({ to: A, notice })})`);
+  assert.deepEqual(await got, [A, notice]);
 });

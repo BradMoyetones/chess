@@ -15,9 +15,14 @@ export interface RealtimeOptions {
   readonly timing?: Timing;
   /** Cada cuánto se emparejan las colas (ms) */
   readonly poolWaveMs?: number;
+  /** Cuánto espera tras cerrar el último canal personal antes de avisar «desconectado» (una recarga no cuenta) */
+  readonly offlineGraceMs?: number;
 }
 
-export function createRealtimeServer({ port, secret, store, now = Date.now, timing, poolWaveMs = 1000 }: RealtimeOptions) {
+/** Cada cuánto se renueva «última vez en línea» de quien tiene el sitio abierto */
+const SEEN_EVERY_MS = 60_000;
+
+export function createRealtimeServer({ port, secret, store, now = Date.now, timing, poolWaveMs = 1000, offlineGraceMs = 5000 }: RealtimeOptions) {
   const wss = new WebSocketServer({ port, maxPayload: 4 * 1024 });
   // Una sola carga por partida aunque entren dos a la vez
   const games = new Map<string, Promise<Live | null>>();
@@ -45,6 +50,48 @@ export function createRealtimeServer({ port, secret, store, now = Date.now, timi
     }
   }, poolWaveMs);
 
+  // Canal personal: los sockets abiertos de cada persona. La presencia solo la ven sus amigos.
+  const inbox = new Map<string, Set<Conn>>();
+  const leaving = new Map<string, ReturnType<typeof setTimeout>>();
+  const tellFriends = async (userId: string, online: boolean) => {
+    for (const friend of await store.friendsOf(userId)) for (const c of inbox.get(friend) ?? []) c.send({ type: "friend", id: userId, online });
+  };
+  const openInbox = async (conn: Conn) => {
+    const id = conn.user.sub;
+    let mine = inbox.get(id);
+    const arriving = !mine && !leaving.has(id);
+    clearTimeout(leaving.get(id));
+    leaving.delete(id);
+    if (!mine) inbox.set(id, (mine = new Set()));
+    mine.add(conn);
+    const friends = await store.friendsOf(id);
+    conn.send({ type: "friends", online: friends.filter((f) => inbox.has(f)) });
+    if (arriving) await Promise.all([store.seen([id]), tellFriends(id, true)]);
+  };
+  const closeInbox = (conn: Conn) => {
+    const id = conn.user.sub, mine = inbox.get(id);
+    if (!mine?.delete(conn) || mine.size) return;
+    inbox.delete(id);
+    leaving.set(
+      id,
+      setTimeout(() => {
+        leaving.delete(id);
+        if (inbox.has(id)) return;
+        Promise.all([store.seen([id]), tellFriends(id, false)]).catch((error) => console.error("[realtime]", error));
+      }, offlineGraceMs),
+    );
+  };
+  const heartbeat = setInterval(() => void store.seen([...inbox.keys()]).catch((error) => console.error("[realtime]", error)), SEEN_EVERY_MS);
+  const stopNotices = store.onNotice((to, notice) => {
+    for (const c of inbox.get(to) ?? []) c.send({ type: "notice", notice });
+    // Se acaban de hacer amigos: cada uno ve al otro en línea sin recargar (la lista llega solo al abrir el canal)
+    if (notice.kind === "friend") {
+      const other = notice.actor.id;
+      if (inbox.has(other)) for (const c of inbox.get(to) ?? []) c.send({ type: "friend", id: other, online: true });
+      if (inbox.has(to)) for (const c of inbox.get(other) ?? []) c.send({ type: "friend", id: to, online: true });
+    }
+  });
+
   wss.on("connection", (ws: WebSocket, req) => {
     const ticket = new URL(req.url ?? "/", "http://realtime").searchParams.get("ticket");
     const user = ticket ? verifyTicket(ticket, secret, now()) : null;
@@ -52,6 +99,7 @@ export function createRealtimeServer({ port, secret, store, now = Date.now, timi
 
     const conn: Conn = { user, send: (m) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m)) };
     let live: Live | null = null;
+    let inInbox = false;
     // Los mensajes de un mismo socket, en orden aunque alguno espere a la base
     let queue = Promise.resolve();
 
@@ -72,6 +120,10 @@ export function createRealtimeServer({ port, secret, store, now = Date.now, timi
           pool.join({ conn, userId: user.sub, timeControl: tc, rated: message.rated, rating, blocks });
           return conn.send({ type: "pool", status: "waiting" });
         }
+        if (message.type === "inbox") {
+          if (!inInbox) (inInbox = true), await openInbox(conn);
+          return;
+        }
         if (message.type === "hello") {
           live?.leave(conn);
           live = await liveOf(message.game);
@@ -85,6 +137,7 @@ export function createRealtimeServer({ port, secret, store, now = Date.now, timi
     ws.on("close", () => {
       live?.leave(conn);
       pool.leave(conn);
+      if (inInbox) closeInbox(conn);
     });
   });
 
@@ -92,6 +145,9 @@ export function createRealtimeServer({ port, secret, store, now = Date.now, timi
     port: () => (wss.address() as { port: number }).port,
     async close() {
       clearInterval(waves);
+      clearInterval(heartbeat);
+      for (const t of leaving.values()) clearTimeout(t);
+      stopNotices();
       for (const live of games.values()) (await live)?.dispose();
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));

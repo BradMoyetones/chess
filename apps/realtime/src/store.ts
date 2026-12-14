@@ -1,6 +1,6 @@
 // Dónde viven las partidas fuera de la memoria del actor. Aquí, la forma y un almacén en memoria (tests y desarrollo);
 // el de Postgres llega en el paso 4.4 con la misma interfaz.
-import { newGameId, type Category, type GameState, type TimeControl } from "@chess/contracts";
+import { newGameId, type Category, type GameState, type Notice, type TimeControl } from "@chess/contracts";
 
 export type Player = GameState["white"];
 export type Ratings = NonNullable<GameState["ratings"]>;
@@ -33,12 +33,44 @@ export interface GameStore {
   blocksOf(userId: string): Promise<ReadonlySet<string>>;
   /** Una partida nueva ya en juego (la crea el emparejamiento) */
   createGame(input: { white: { id: string; name: string }; black: { id: string; name: string }; timeControl: TimeControl; rated: boolean }): Promise<string>;
+  /** Canal personal: los amigos (se siguen los dos), que son quienes ven su presencia */
+  friendsOf(userId: string): Promise<readonly string[]>;
+  /** «Última vez en línea» de quienes tienen el sitio abierto */
+  seen(userIds: readonly string[]): Promise<void>;
+  /** Los avisos que publica el sitio, a quién van; devuelve cómo dejar de escuchar */
+  onNotice(fn: (to: string, notice: Notice) => void): () => void;
 }
 
-export function memoryStore(records: readonly GameRecord[] = []): GameStore & { readonly games: Map<string, GameRecord & { result?: string; termination?: string }> } {
+type MemoryExtras = {
+  readonly games: Map<string, GameRecord & { result?: string; termination?: string }>;
+  /** Pares [quien sigue, a quién] (pruebas) */
+  readonly follows: Set<string>;
+  readonly lastSeen: Map<string, number>;
+  /** Lo que haría el sitio con pg_notify (pruebas) */
+  notify(to: string, notice: Notice): void;
+};
+
+export function memoryStore(records: readonly GameRecord[] = []): GameStore & MemoryExtras {
   const games = new Map<string, GameRecord & { result?: string; termination?: string }>(records.map((r) => [r.id, { ...r }]));
+  const follows = new Set<string>(), lastSeen = new Map<string, number>();
+  const listeners = new Set<(to: string, notice: Notice) => void>();
   return {
     games,
+    follows,
+    lastSeen,
+    notify(to, notice) {
+      for (const fn of listeners) fn(to, notice);
+    },
+    async friendsOf(userId) {
+      return [...follows].filter((f) => f.startsWith(`${userId}>`)).map((f) => f.slice(userId.length + 1)).filter((t) => follows.has(`${t}>${userId}`));
+    },
+    async seen(userIds) {
+      for (const id of userIds) lastSeen.set(id, Date.now());
+    },
+    onNotice(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
     async load(id) {
       return games.get(id) ?? null;
     },

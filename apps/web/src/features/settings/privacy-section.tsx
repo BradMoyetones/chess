@@ -1,10 +1,11 @@
 "use client";
-// Ajustes → Privacidad: si tu nombre de Crater ID se ve en tu perfil y a quién bloqueaste (con desbloquear). Quién te
-// escribe en partida llega con el chat (Fase 7.5).
+// Ajustes → Privacidad: si tu nombre de Crater ID se ve en tu perfil, quién te puede retar y a quién bloqueaste (con
+// desbloquear). Quién te escribe en partida llega con el chat (Fase 7.5).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { SettingsFields } from "@/features/preferences/fields";
 import { saveProfile } from "@/features/profile/actions";
 import { Flag } from "@/features/profile/flag";
 import type { PersonCard } from "@/features/profile/people";
@@ -37,6 +38,11 @@ export function PrivacySection({ name, showName, blocked }: { name: string; show
           </Row>
         </Group>
         {error && <Note tone="error">{error}</Note>}
+      </section>
+
+      <section>
+        <SectionHeader title="Retos" description="Quién puede mandarte un reto directo; te llega a la campana y como aviso." />
+        <SettingsFields tab="privacy" />
       </section>
 
       <section>

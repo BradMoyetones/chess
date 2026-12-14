@@ -1,33 +1,43 @@
 "use server";
 // Retos por enlace («Jugar con un amigo»): crear deja un asiento ocupado y la partida en `open`; quien abre el enlace y
 // acepta ocupa el otro y la partida pasa a `playing`, que es cuando `realtime` la toma. Ritmos solo de la rejilla.
+// Un reto directo (`to`, desde un perfil o Amigos) solo lo acepta o rechaza esa persona, y le llega como aviso.
 import { newGameId, TIME_CONTROLS } from "@chess/contracts";
-import { db, game } from "@chess/db";
+import { db, game, notification } from "@chess/db";
 import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { getUser } from "@/features/auth/session";
+import { notify } from "@/features/notifications/notices";
 import { getProfile } from "@/features/profile/profiles";
 import { isBlockedBetween } from "@/features/social/queries";
+import { challengeProblem } from "./challenge-rules";
 
 const player = async () => {
   const user = await getUser();
   return user && (await getProfile(user.id)) ? user : null;
 };
 
-export async function createChallenge(input: { base: number; increment: number; color: "white" | "black" | "random"; rated: boolean }): Promise<{ id: string } | { error: string }> {
+export async function createChallenge(input: { base: number; increment: number; color: "white" | "black" | "random"; rated: boolean; to?: string }): Promise<{ id: string } | { error: string }> {
   const me = await player();
   if (!me) return { error: "Entra para retar a alguien." };
   if (!TIME_CONTROLS.some((t) => t.base === input.base && t.increment === input.increment)) return { error: "Ritmo no válido." };
   if (!["white", "black", "random"].includes(input.color)) return { error: "Color no válido." };
+  const to = typeof input.to === "string" ? input.to : null;
+  if (to) {
+    const problem = await challengeProblem(me.id, to);
+    if (problem) return { error: problem };
+  }
   const color = input.color === "random" ? (crypto.getRandomValues(new Uint8Array(1))[0]! < 128 ? "white" : "black") : input.color;
   const id = newGameId();
-  await db.insert(game).values({ id, createdBy: me.id, ...(color === "white" ? { whiteId: me.id } : { blackId: me.id }), base: input.base, increment: input.increment, rated: !!input.rated, status: "open" });
+  await db.insert(game).values({ id, createdBy: me.id, invitedId: to, ...(color === "white" ? { whiteId: me.id } : { blackId: me.id }), base: input.base, increment: input.increment, rated: !!input.rated, status: "open" });
+  if (to) await notify(to, "challenge", me.id, id);
   return { id };
 }
 
 export async function acceptChallenge(id: string): Promise<{ ok: true } | { error: string }> {
   const me = await player();
   if (!me) return { error: "Entra para aceptar el reto." };
-  const [open] = await db.select({ createdBy: game.createdBy }).from(game).where(eq(game.id, id));
+  const [open] = await db.select({ createdBy: game.createdBy, invitedId: game.invitedId }).from(game).where(eq(game.id, id));
+  if (open?.invitedId && open.invitedId !== me.id) return { error: "Este reto es para otra persona." };
   if (open?.createdBy && (await isBlockedBetween(open.createdBy, me.id))) return { error: "No puedes aceptar este reto." };
   // Un solo UPDATE condicionado ocupa el asiento libre y empieza la partida: si dos lo aceptan a la vez, entra uno
   const [taken] = await db
@@ -35,7 +45,19 @@ export async function acceptChallenge(id: string): Promise<{ ok: true } | { erro
     .set({ status: "playing", whiteId: sql`coalesce(${game.whiteId}, ${me.id})`, blackId: sql`coalesce(${game.blackId}, ${me.id})` })
     .where(and(eq(game.id, id), eq(game.status, "open"), ne(game.createdBy, me.id), or(isNull(game.whiteId), isNull(game.blackId))))
     .returning({ id: game.id });
-  return taken ? { ok: true } : { error: "Este reto ya no está disponible." };
+  if (!taken) return { error: "Este reto ya no está disponible." };
+  // Su aviso queda leído; quien retó se entera (y su pantalla de espera entra a la partida)
+  await db.update(notification).set({ readAt: new Date() }).where(and(eq(notification.gameId, id), eq(notification.userId, me.id), isNull(notification.readAt)));
+  if (open?.createdBy) await notify(open.createdBy, "accepted", me.id, id);
+  return { ok: true };
+}
+
+/** La persona invitada dice que no: el reto queda `declined` (quien retó lo ve en su pantalla de espera) */
+export async function declineChallenge(id: string): Promise<void> {
+  const me = await player();
+  if (!me) return;
+  const [declined] = await db.update(game).set({ status: "declined" }).where(and(eq(game.id, id), eq(game.status, "open"), eq(game.invitedId, me.id))).returning({ id: game.id });
+  if (declined) await db.update(notification).set({ readAt: new Date() }).where(and(eq(notification.gameId, id), eq(notification.userId, me.id), isNull(notification.readAt)));
 }
 
 export async function cancelChallenge(id: string): Promise<void> {

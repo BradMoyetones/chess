@@ -4,7 +4,7 @@
 import { positionOf, START_FEN } from "@chess-fw/core";
 import { ChessBoard } from "@/features/board/chess-board";
 import { SettingsFields } from "@/features/preferences/fields";
-import { TABS, type Tab } from "@/features/preferences/preferences";
+import { ACCOUNT_TABS, TABS, type Tab } from "@/features/preferences/preferences";
 import { usePreferences } from "@/features/preferences/provider";
 import { SectionHeader } from "./ui";
 
@@ -13,13 +13,15 @@ const DESCRIPTIONS: Record<Tab, string> = {
   board: "Así se ven tus partidas, los puzzles y el análisis. Se guarda al elegir.",
   play: "Cómo mueves y qué se te pregunta durante una partida.",
   analysis: "Cuánto piensa el motor en el análisis.",
+  privacy: "Quién puede retarte.",
+  notifications: "Qué avisos ves en la campana. Solo en el sitio: no mandamos correos.",
 };
 
 export function PreferencesSection({ tab }: { tab: Tab }) {
   const { prefs } = usePreferences();
   const fields = (
     <section className="min-w-0">
-      <SectionHeader title={TABS[tab]} description={DESCRIPTIONS[tab]} />
+      <SectionHeader title={{ ...TABS, ...ACCOUNT_TABS }[tab]} description={DESCRIPTIONS[tab]} />
       <SettingsFields tab={tab} />
     </section>
   );

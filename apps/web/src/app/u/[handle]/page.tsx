@@ -22,6 +22,9 @@ import { UserAvatar } from "@/features/profile/user-avatar";
 import { AppShell } from "@/features/shell/app-shell";
 import { btn } from "@/features/shell/panel";
 import { getProfileByHandle, getRelation } from "@/features/social/queries";
+import { challengeProblem } from "@/features/live/challenge-rules";
+import { LastSeen, OnlineDot } from "@/features/notifications/inbox";
+import { card } from "@/features/profile/people";
 
 export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Promise<Metadata> {
   const { handle } = await params;
@@ -57,7 +60,7 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
   const viewer = await getUser();
   const isMe = viewer?.id === u;
   const signedIn = !!viewer && !!(await getProfile(viewer.id));
-  const [person, current, history, games, recent, records, graph, playing, relation, theyFollow, prefs] = await Promise.all([
+  const [person, current, history, games, recent, records, graph, playing, relation, theyFollow, cantChallenge, prefs] = await Promise.all([
     getPerson(u),
     getCurrentRatings(u),
     getRatingHistory(u),
@@ -68,9 +71,11 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
     getPlaying(u),
     signedIn && !isMe ? getRelation(viewer!.id, u) : null,
     signedIn && !isMe ? followsYou(u, viewer!.id) : false,
+    signedIn && !isMe ? challengeProblem(viewer!.id, u) : "",
     getPreferences(),
   ]);
   if (!person) notFound();
+  const friends = !!relation?.following && theyFollow;
 
   const cards: TrackCard[] = (Object.keys(TRACKS) as Track[]).map((t) => {
     if (t === "puzzles") return { track: t, rating: current.puzzles, provisional: false, points: history.puzzles };
@@ -93,7 +98,11 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
   return (
     <>
       <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
-        <UserAvatar person={person} className="size-26 rounded-3xl text-5xl" />
+        {/* El punto verde solo lo ven sus amigos: el canal personal no trae la presencia de nadie más */}
+        <div className="relative w-fit">
+          <UserAvatar person={person} className="size-26 rounded-3xl text-5xl" />
+          <OnlineDot id={u} className="size-5 ring-4" />
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="truncate text-[32px] leading-[1.1] font-[750] tracking-[-0.035em] [font-stretch:108%]">{profile.handle}</h1>
@@ -104,6 +113,7 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
           {person.bio && <p className="mt-2 max-w-prose text-[15px]">{person.bio}</p>}
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
             <span><b>{joined.format(profile.createdAt)}</b> <span className="text-muted-foreground">se unió</span></span>
+            {friends && <LastSeen id={u} at={profile.lastSeenAt?.getTime() ?? null} />}
             <span><b className="tabular-nums">{graph.followers.length}</b> <span className="text-muted-foreground">{graph.followers.length === 1 ? "seguidor" : "seguidores"}</span></span>
             <span><b className="tabular-nums">{graph.following.length}</b> <span className="text-muted-foreground">siguiendo</span></span>
             <span><b className="tabular-nums">{graph.friends.length}</b> <span className="text-muted-foreground">{graph.friends.length === 1 ? "amigo" : "amigos"}</span></span>
@@ -118,7 +128,7 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
           <Link href="/settings" className={`${btn.ghost} self-start sm:self-center`}>Editar perfil</Link>
         ) : (
           <div className="self-start sm:self-center">
-            <ProfileActions target={u} handle={profile.handle} following={relation?.following ?? false} followsYou={theyFollow} blocked={relation?.blocked ?? false} signedIn={signedIn} />
+            <ProfileActions target={u} handle={profile.handle} following={relation?.following ?? false} followsYou={theyFollow} blocked={relation?.blocked ?? false} signedIn={signedIn} challenge={cantChallenge === null ? card(person) : null} />
           </div>
         )}
       </header>

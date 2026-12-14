@@ -1,7 +1,7 @@
 // Las partidas en Postgres (tablas game y rating de @chess/db). Cada jugada se guarda al momento; al terminar, resultado
 // y ratings van en una sola transacción, con la fila de la partida bloqueada para que un final no se cuente dos veces.
-import { categoryOf, newGameId } from "@chess/contracts";
-import { block, db, game, rating, userProfile } from "@chess/db";
+import { categoryOf, INBOX_CHANNEL, inboxPayload, newGameId } from "@chess/contracts";
+import { block, db, follow, game, listen, rating, userProfile } from "@chess/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { isProvisional, NEW_PLAYER, update, type Glicko } from "./glicko.ts";
 import type { GameRecord, GameStore, Player, Ratings, Termination } from "./store.ts";
@@ -98,6 +98,27 @@ export function pgStore(): GameStore {
 
     async blocksOf(userId) {
       return new Set((await db.select({ targetId: block.targetId }).from(block).where(eq(block.userId, userId))).map((b) => b.targetId));
+    },
+
+    async friendsOf(userId) {
+      const back = db.select({ id: follow.userId }).from(follow).where(eq(follow.targetId, userId));
+      const rows = await db.select({ id: follow.targetId }).from(follow).where(and(eq(follow.userId, userId), inArray(follow.targetId, back)));
+      return rows.map((r) => r.id);
+    },
+
+    async seen(userIds) {
+      if (userIds.length) await db.update(userProfile).set({ lastSeenAt: new Date() }).where(inArray(userProfile.userId, [...userIds]));
+    },
+
+    onNotice(fn) {
+      return listen(INBOX_CHANNEL, (raw) => {
+        try {
+          const parsed = inboxPayload.safeParse(JSON.parse(raw));
+          if (parsed.success) fn(parsed.data.to, parsed.data.notice);
+        } catch {
+          // un payload roto no tumba el servidor
+        }
+      });
     },
 
     async createGame({ white, black, timeControl, rated }) {

@@ -63,6 +63,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/settings">, "searchPa
           { value: "play", label: "Jugar", content: <PreferencesSection tab="play" /> },
           { value: "analysis", label: "Análisis", content: <PreferencesSection tab="analysis" /> },
           { value: "privacy", label: "Privacidad", content: <PrivacySection name={user.name} showName={profile.showName} blocked={blocked} /> },
+          { value: "notifications", label: "Notificaciones", content: <PreferencesSection tab="notifications" /> },
         ]}
       />
     </PreferencesProvider>
