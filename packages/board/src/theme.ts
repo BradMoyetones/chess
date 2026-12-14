@@ -92,6 +92,15 @@ export const arrowOpacity = (theme: BoardTheme): number => theme.overlays?.arrow
 
 const css = (url: string) => `url("${url.replace(/["\\]/g, '\\$&')}")`
 
+/** The squares as one CSS background: a single SVG over the whole board with crisp edges. A repeating conic gradient
+ *  leaves notches at the square corners in Chrome whenever a square is a fractional number of pixels. */
+export function checkerboard(light: string, dark: string, files = 8, ranks = 8): string {
+  let d = ''
+  for (let y = 0; y < ranks; y++) for (let x = (y + 1) % 2; x < files; x += 2) d += `M${x} ${y}h1v1h-1z`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${files} ${ranks}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect width="${files}" height="${ranks}" fill="${light}"/><path d="${d}" fill="${dark}"/></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0 / 100% 100% no-repeat`
+}
+
 /** Paints the surface and sets the overlay colors as CSS variables on the board element. */
 export function applyTheme(el: HTMLElement, tiles: HTMLElement, theme: BoardTheme, g: Geometry): void {
   let s = theme.surface
@@ -104,8 +113,7 @@ export function applyTheme(el: HTMLElement, tiles: HTMLElement, theme: BoardThem
   el.style.background = ''
   tiles.replaceChildren()
   if (s.kind === 'colors') {
-    // shortcut: the 2×2 pattern assumes an even geometry; odd boards need per-square tiles.
-    el.style.background = `repeating-conic-gradient(${s.dark} 0 25%, ${s.light} 0 50%) 0 0 / calc(200% / ${g.files}) calc(200% / ${g.ranks})`
+    el.style.background = checkerboard(s.light, s.dark, g.files, g.ranks)
   } else if (s.kind === 'image') {
     el.style.background = `${css(s.src)} 0 0 / 100% 100% no-repeat`
   } else {
