@@ -9,22 +9,24 @@ import { AppShell } from "@/features/shell/app-shell";
 
 export const metadata: Metadata = { title: "Jugar", description: "Juega contra diez bots, de 250 a 3200 de rating, con Stockfish." };
 
-export default function PlayPage() {
+export default function PlayPage({ searchParams }: PageProps<"/play">) {
   return (
     <AppShell path="/play">
       <Suspense>
-        <Play />
+        <Play searchParams={searchParams} />
       </Suspense>
     </AppShell>
   );
 }
 
-async function Play() {
-  const user = await getUser();
+// ?mode=quick|bots|friend: el modo con que abre (los enlaces del menú Jugar)
+async function Play({ searchParams }: Pick<PageProps<"/play">, "searchParams">) {
+  const [user, { mode }] = await Promise.all([getUser(), searchParams]);
   const profile = user && (await getProfile(user.id));
+  const initial = typeof mode === "string" ? mode : undefined;
   return (
     <PreferencesProvider initial={await getPreferences()}>
-      <PlayView me={profile?.handle ?? "Tú"} signedIn={!!profile} />
+      <PlayView key={initial} me={profile?.handle ?? "Tú"} signedIn={!!profile} initialMode={initial} />
     </PreferencesProvider>
   );
 }

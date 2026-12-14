@@ -1,0 +1,83 @@
+"use client";
+// El menú del avatar (propuesta de la Fase 7): Perfil, Ajustes, Tema y Salir. Al pie de la barra lateral se abre a la
+// derecha, como en el prototipo; en la cabecera de vidrio, hacia abajo. Amigos se suma en la 7.4.
+import { ChevronsUpDown, LogOut, Palette, Settings, UserRound } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { SidebarMenuButton } from "@/components/ui/sidebar";
+import { useTheme } from "@/components/ui/theme-provider";
+import { authClient } from "@/features/auth/auth-client";
+import { UserAvatar } from "@/features/profile/user-avatar";
+
+const THEMES = { light: "Claro", dark: "Oscuro", system: "Sistema" } as const;
+
+export function AccountMenu({ person, place }: { person: { handle: string; image: string | null }; place: "sidebar" | "header" }) {
+  const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  const themeName = THEMES[(theme ?? "system") as keyof typeof THEMES] ?? THEMES.system;
+  return (
+    <DropdownMenu>
+      {place === "sidebar" ? (
+        <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="font-semibold" />}>
+          <UserAvatar person={person} className="size-8 rounded-lg text-sm" />
+          <span className="min-w-0 flex-1 truncate text-start">{person.handle}</span>
+          <ChevronsUpDown aria-hidden />
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger
+          aria-label="Tu cuenta"
+          className="flex items-center gap-2 rounded-xl py-1 ps-1 pe-3 text-sm font-semibold transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/5 max-[380px]:pe-1"
+        >
+          <UserAvatar person={person} className="size-8 rounded-lg text-sm" />
+          <span className="max-w-32 truncate max-[380px]:hidden">{person.handle}</span>
+        </DropdownMenuTrigger>
+      )}
+      <DropdownMenuContent side={place === "sidebar" ? "right" : "bottom"} align="end" sideOffset={place === "sidebar" ? 10 : 6} className="w-52">
+        <DropdownMenuItem render={<Link href={`/u/${encodeURIComponent(person.handle)}`} />}>
+          <UserRound aria-hidden />
+          Perfil
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/settings" />}>
+          <Settings aria-hidden />
+          Ajustes
+        </DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Palette aria-hidden />
+            Tema: {themeName.toLowerCase()}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={(v) => setTheme(v as string)}>
+              {Object.entries(THEMES).map(([v, label]) => (
+                <DropdownMenuRadioItem key={v} value={v}>{label}</DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={async () => {
+            await authClient.signOut();
+            router.refresh();
+          }}
+        >
+          <LogOut aria-hidden />
+          Salir
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

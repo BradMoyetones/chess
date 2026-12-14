@@ -32,10 +32,11 @@ const tcLabel = ({ base, increment }: { base: number; increment: number }) => (i
 type Side = keyof typeof SIDES;
 const START = positionOf(START_FEN);
 
-export function PlayView({ me, signedIn }: { me: string; signedIn: boolean }) {
+/** `initialMode`: el de ?mode= en la URL, si es uno de MODES */
+export function PlayView({ me, signedIn, initialMode }: { me: string; signedIn: boolean; initialMode?: string }) {
   const { prefs } = usePreferences();
   const router = useRouter();
-  const [mode, setMode] = useState<keyof typeof MODES>(signedIn ? "quick" : "bots");
+  const [mode, setMode] = useState<keyof typeof MODES>(initialMode && initialMode in MODES ? (initialMode as keyof typeof MODES) : signedIn ? "quick" : "bots");
   const pool = usePool();
   const [, setTick] = useState(0);
   useEffect(() => {
