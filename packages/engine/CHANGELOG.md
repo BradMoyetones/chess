@@ -1,5 +1,7 @@
 # @chess-fw/engine
 
+## 4.1.0
+
 ## 4.0.1
 
 ### Patch Changes

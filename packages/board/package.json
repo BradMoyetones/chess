@@ -1,7 +1,7 @@
 {
   "name": "@chess-fw/board",
   "description": "Framework-agnostic chessboard for the DOM: stable animated pieces, drag and click moves, premoves, arrows, promotion, keyboard support and themes as data.",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
