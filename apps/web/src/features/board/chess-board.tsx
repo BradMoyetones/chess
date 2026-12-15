@@ -26,6 +26,8 @@ export function ChessBoard({ className, clock, ...props }: Omit<BoardProps, "pie
       showDests={prefs.showDests}
       showLastMove={prefs.highlightLastMove}
       autoQueen={prefs.autoQueen}
+      // Soltar una pieza donde no puede ir (también la tuya fuera de turno sin premoves) suena a jugada ilegal
+      onIllegal={() => prefs.sound && playSound(prefs.soundSet, "illegal")}
       className={className ?? "w-full"}
       {...props}
     />
