@@ -31,7 +31,7 @@ export function PreferencesSection({ tab }: { tab: Tab }) {
       {fields}
       <aside className="xl:sticky xl:top-10 xl:self-start" aria-label="Vista previa">
         <p className="mb-3 text-sm font-medium text-muted-foreground">Vista previa</p>
-        <div className={prefs.coordinates === "outside" ? "ps-[4.2%] pb-[4.2%]" : ""}>
+        <div className={prefs.coordinates === "outside" ? "lg:ps-[4.2%] lg:pb-[4.2%]" : ""}>
           <ChessBoard pieces={START.pieces} lastMove={{ from: "e2", to: "e4" }} shapes={[{ orig: "g1", dest: "f3", brush: "Y" }, { orig: "d7", brush: "R" }]} />
         </div>
       </aside>

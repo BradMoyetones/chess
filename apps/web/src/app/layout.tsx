@@ -30,7 +30,10 @@ export const metadata: Metadata = {
   description: site.description,
 };
 
+// cover: la página llega bajo la muesca y la barra de inicio del iPhone; env(safe-area-inset-*) da el margen (el body a
+// los lados y la barra fija de las vistas de juego abajo)
 export const viewport: Viewport = {
+  viewportFit: "cover",
   themeColor: [{ media: "(prefers-color-scheme: light)", color: site.themeColor }, { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" }],
 };
 
@@ -38,7 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // suppressHydrationWarning: next-themes agrega .dark antes de hidratar (como Koma)
     <html lang="es" className={`${mona.variable} ${monaExt.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)]">
         <ThemeProvider>
           {/* El canal personal vive aquí y no en cada página: navegar no lo corta ni parpadea la presencia */}
           <InboxProvider>{children}</InboxProvider>

@@ -30,11 +30,11 @@ export function GameLayout({ board, top, bottom, aside, panel, outside, left }: 
           {/* El engranaje fuera de la esquina de arriba a la derecha, en el hueco hacia el panel (como chess.com); en móvil,
               al final de la barra del rival (que le deja sitio, para no tapar el reloj) o, sin barras, en su propia línea.
               En el teléfono el tablero va de borde a borde: las barras llevan su propio margen */}
-          <BoardSettings className={`absolute top-0 -end-7 max-lg:end-1.5 max-lg:z-10 ${bars ? "max-lg:top-2" : "max-lg:-top-0.5"}`} />
+          <BoardSettings className={`absolute top-0 -end-7 max-lg:end-2 max-lg:z-10 ${bars ? "max-lg:top-2" : "max-lg:-top-0.5"}`} />
           {top && <div className="ms-(--aside) h-10 max-lg:ps-3 max-lg:pe-10">{top}</div>}
           <div className="flex gap-1.5">
             {aside && <div className="w-[22px] shrink-0">{aside}</div>}
-            <div className={`w-(--board) ${outside ? "ps-[4.2%] pb-[4.2%]" : ""}`}>{board}</div>
+            <div className={`w-(--board) ${outside ? "lg:ps-[4.2%] lg:pb-[4.2%]" : ""}`}>{board}</div>
           </div>
           {bottom && <div className="ms-(--aside) h-10 max-lg:px-3">{bottom}</div>}
         </section>

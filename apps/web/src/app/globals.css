@@ -244,6 +244,8 @@
 /* En horizontal, tablero al alto que queda bajo la cabecera y el panel al lado (variante land en game-layout.tsx) */
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 1023.98px) {
   .game { --panel: 320px; --board: min(calc(100dvh - 56px - var(--chrome)), calc(100cqw - var(--panel) - 56px - var(--aside))); }
+  /* Sin barras de jugador, la fila del engranaje (pt-7 en game-layout.tsx) también cuenta */
+  .game[data-bars="false"] { --chrome: 60px; }
 }
 /* --rail: el ancho de la barra lateral (components/ui/sidebar.tsx), abierta o estrecha según la dejó la persona */
 @media (min-width: 1024px) {

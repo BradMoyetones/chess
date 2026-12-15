@@ -85,7 +85,7 @@ function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: st
   );
 }
 
-const card = "rounded-[24px] bg-card p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/6 dark:ring-white/10 sm:p-8";
+const card = "min-w-0 rounded-[24px] bg-card p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/6 dark:ring-white/10 sm:p-8";
 
 function HowItWorks() {
   const steps: { n: string; title: string; body: string; visual: ReactNode }[] = [
