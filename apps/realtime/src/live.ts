@@ -2,9 +2,9 @@
 // lleva el reloj con su temporizador y decide el final. Lo que cambia la partida se emite como evento numerado (`v`) a
 // todos los conectados y queda en un registro para reponer a quien vuelve. Un cliente solo pide; nunca decide.
 import { createGame, lineTo, remaining, type Color, type Ended } from "@chess-fw/core";
-import { FIRST_MOVE_SECONDS, type ClientMessage, type GameState, type ServerMessage } from "@chess/contracts";
+import { ABANDON_SECONDS, FIRST_MOVE_SECONDS, type ChatLine, type ClientMessage, type GameState, type ServerMessage } from "@chess/contracts";
 import { compensate, initialLag, type LagState } from "./lag.ts";
-import type { GameRecord, GameStore, Ratings, Termination } from "./store.ts";
+import type { GameRecord, GameStore, Ratings, StoredChat, Termination } from "./store.ts";
 
 export interface Conn {
   readonly user: { readonly sub: string; readonly name: string };
@@ -31,7 +31,11 @@ export interface Timing {
   /** Tiempo desconectado tras el que se pierde por abandono */
   readonly abandonMs: number;
 }
-export const DEFAULT_TIMING: Timing = { firstMoveMs: FIRST_MOVE_SECONDS * 1000, abandonMs: 60_000 };
+export const DEFAULT_TIMING: Timing = { firstMoveMs: FIRST_MOVE_SECONDS * 1000, abandonMs: ABANDON_SECONDS * 1000 };
+
+/** Ritmo del chat: hasta CHAT_BURST mensajes por jugador en CHAT_WINDOW_MS */
+export const CHAT_BURST = 5;
+export const CHAT_WINDOW_MS = 10_000;
 
 export function createLive(record: GameRecord, deps: { store: GameStore; now: () => number; timing?: Timing; onLog?: (error: unknown) => void }): Live {
   const { store, now } = deps;
@@ -55,6 +59,21 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
   const timers = { first: undefined as ReturnType<typeof setTimeout> | undefined, white: undefined as ReturnType<typeof setTimeout> | undefined, black: undefined as ReturnType<typeof setTimeout> | undefined };
   const playedPlies = () => { const s = game.getSnapshot(); return s.live.ply - lineTo(s.tree, "")[0]!.ply; };
   const playing = () => game.getSnapshot().status.kind === "playing";
+
+  // Chat: solo entre los dos jugadores. El historial se carga de la base la primera vez que alguien lo pide
+  let chat: Promise<ChatLine[]> | null = null;
+  const toLine = (r: StoredChat): ChatLine => ({ id: r.id, by: r.userId === record.white.id ? "white" : "black", text: r.text, at: r.at });
+  const chatLines = () => (chat ??= store.chatOf(record.id).then((rows) => rows.map(toLine)));
+  const chatSent: Record<Color, number[]> = { white: [], black: [] };
+  const sendChats = (conn: Conn) =>
+    Promise.all([chatLines(), store.chatOpen(record.white.id, record.black.id)])
+      .then(([lines, open]) => conn.send({ type: "chats", lines, open }))
+      .catch(log);
+  // Quiénes miran (sin los jugadores; una persona con dos pestañas cuenta una vez), a todos los conectados
+  const tellWatchers = () => {
+    const names = [...new Map([...conns].filter(([, c]) => !c).map(([conn]) => [conn.user.sub, conn.user.name])).values()];
+    for (const conn of conns.keys()) conn.send({ type: "watchers", names });
+  };
 
   // Primera jugada de cada uno: si no llega a tiempo, se aborta (no cuenta para el rating)
   const armFirstMove = () => {
@@ -125,11 +144,14 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
       if (since !== undefined && since > 0 && since <= events.length) for (const e of events.slice(since)) conn.send(e);
       else conn.send({ type: "state", v: events.length || 1, game: state(), you: color });
       if (color && !wasOnline) emit({ type: "presence", color, online: true });
+      if (color) void sendChats(conn);
+      tellWatchers();
     },
 
     leave(conn) {
       const color = conns.get(conn);
       conns.delete(conn);
+      if (color === null) tellWatchers();
       if (color && ![...conns.values()].includes(color)) {
         emit({ type: "presence", color, online: false });
         // Si no vuelve, pierde por abandono (o se aborta si aún no se había jugado)
@@ -147,6 +169,21 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
       const playing = s.status.kind === "playing";
       if (message.type === "hello" || message.type === "ping" || message.type === "pool") return;
       if (!color) return error(conn, "not-player", "Estás mirando esta partida.");
+
+      // El chat sigue abierto al terminar (el «buena partida» de después)
+      if (message.type === "chat") {
+        const t = now();
+        const recent = chatSent[color].filter((at) => t - at < CHAT_WINDOW_MS);
+        if (recent.length >= CHAT_BURST) return error(conn, "chat-rate", "Vas muy rápido: espera unos segundos.");
+        // Se mira en cada mensaje: un bloqueo o un cambio de ajuste a mitad de partida cierra el chat al momento
+        if (!(await store.chatOpen(record.white.id, record.black.id))) return error(conn, "chat-closed", "El chat de esta partida está cerrado.");
+        chatSent[color] = [...recent, t];
+        const lines = await chatLines(); // antes de guardar: si aún no estaba cargado, la línea nueva no sale dos veces
+        const line = toLine(await store.saveChat(record.id, conn.user.sub, message.text));
+        lines.push(line);
+        for (const [c, col] of conns) if (col) c.send({ type: "chat", line });
+        return;
+      }
 
       if (message.type === "rematch") {
         if (playing) return error(conn, "bad-message", "La partida sigue.");

@@ -186,3 +186,44 @@ export const notification = pgTable(
   },
   (table) => [index("notification_user_idx").on(table.userId, table.createdAt)],
 );
+
+/**
+ * El chat de una partida: solo escriben los dos jugadores y se guarda con la partida (vuelve al reconectar y se ve en la
+ * revisión de los dos). Lo escribe `realtime`.
+ */
+export const gameChat = pgTable(
+  "game_chat",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    gameId: text("game_id")
+      .notNull()
+      .references(() => game.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("game_chat_game_idx").on(table.gameId, table.id)],
+);
+
+/**
+ * Reportes de una persona sobre otra (desde el chat de partida): motivo y partida, para revisarlos con su chat. Uno por
+ * persona, reportada y partida.
+ */
+export const report = pgTable(
+  "report",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    reporterId: text("reporter_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    targetId: text("target_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    gameId: text("game_id").references(() => game.id, { onDelete: "set null" }),
+    reason: text("reason").$type<"offensive" | "spam" | "cheating" | "other">().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("report_once_idx").on(table.reporterId, table.targetId, table.gameId), index("report_target_idx").on(table.targetId)],
+);

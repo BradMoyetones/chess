@@ -12,6 +12,8 @@ export type GameView = {
   readonly base: number;
   readonly increment: number;
   readonly rated: boolean;
+  /** Cuándo empezó (ms): al emparejar o al aceptarse el reto */
+  readonly startedAt: number;
   readonly createdBy: string | null;
   /** El reto directo: la única persona que puede aceptarlo */
   readonly invited: GameSeat;
@@ -30,5 +32,5 @@ export const getGameView = cache(async (id: string): Promise<GameView | null> =>
     const p = people.get(userId);
     return p ? card(p) : { id: userId, handle: "—", image: null, country: null };
   };
-  return { id: g.id, status: g.status, base: g.base, increment: g.increment, rated: g.rated, createdBy: g.createdBy, invited: seat(g.invitedId), white: seat(g.whiteId), black: seat(g.blackId) };
+  return { id: g.id, status: g.status, base: g.base, increment: g.increment, rated: g.rated, startedAt: g.createdAt.getTime(), createdBy: g.createdBy, invited: seat(g.invitedId), white: seat(g.whiteId), black: seat(g.blackId) };
 });

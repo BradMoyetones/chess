@@ -20,6 +20,9 @@ export interface GameRecord {
   readonly outcome?: { readonly result: GameState["result"]; readonly termination: Termination; readonly ratings: Ratings | null };
 }
 
+/** Una línea del chat de partida tal como se guarda */
+export type StoredChat = { readonly id: number; readonly userId: string; readonly text: string; readonly at: number };
+
 export interface GameStore {
   load(id: string): Promise<GameRecord | null>;
   /** Cada jugada se guarda al momento (la partida sobrevive a un reinicio) */
@@ -39,6 +42,11 @@ export interface GameStore {
   seen(userIds: readonly string[]): Promise<void>;
   /** Los avisos que publica el sitio, a quién van; devuelve cómo dejar de escuchar */
   onNotice(fn: (to: string, notice: Notice) => void): () => void;
+  /** Chat de partida: el historial, en orden, y guardar una línea */
+  chatOf(gameId: string): Promise<StoredChat[]>;
+  saveChat(gameId: string, userId: string, text: string): Promise<StoredChat>;
+  /** Si dos jugadores pueden chatear: nadie bloqueó a nadie y el ajuste «Quién te escribe» de cada uno deja pasar al otro */
+  chatOpen(a: string, b: string): Promise<boolean>;
 }
 
 type MemoryExtras = {
@@ -48,16 +56,32 @@ type MemoryExtras = {
   readonly lastSeen: Map<string, number>;
   /** Lo que haría el sitio con pg_notify (pruebas) */
   notify(to: string, notice: Notice): void;
+  /** Pares «a|b» con el chat cerrado (pruebas) */
+  readonly chatClosed: Set<string>;
 };
 
 export function memoryStore(records: readonly GameRecord[] = []): GameStore & MemoryExtras {
   const games = new Map<string, GameRecord & { result?: string; termination?: string }>(records.map((r) => [r.id, { ...r }]));
   const follows = new Set<string>(), lastSeen = new Map<string, number>();
   const listeners = new Set<(to: string, notice: Notice) => void>();
+  const chats = new Map<string, StoredChat[]>(), chatClosed = new Set<string>();
+  let chatId = 0;
   return {
     games,
     follows,
     lastSeen,
+    chatClosed,
+    async chatOf(gameId) {
+      return [...(chats.get(gameId) ?? [])];
+    },
+    async saveChat(gameId, userId, text) {
+      const line = { id: ++chatId, userId, text, at: Date.now() };
+      chats.set(gameId, [...(chats.get(gameId) ?? []), line]);
+      return line;
+    },
+    async chatOpen(a, b) {
+      return !chatClosed.has(`${a}|${b}`) && !chatClosed.has(`${b}|${a}`);
+    },
     notify(to, notice) {
       for (const fn of listeners) fn(to, notice);
     },

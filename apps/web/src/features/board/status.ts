@@ -1,6 +1,7 @@
 import type { Color, Status, Termination } from "@chess-fw/core";
 
-const WHY: Record<Termination, string> = {
+/** El porqué de un final («por jaque mate»…), vacío si no hay */
+export const WHY: Record<Termination, string> = {
   checkmate: "por jaque mate",
   stalemate: "por ahogado",
   insufficient: "por material insuficiente",

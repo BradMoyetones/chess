@@ -61,6 +61,21 @@ export default function CreditsPage() {
             </p>
           </li>
         </ul>
+        <h2 className="mt-10 mb-4 text-lg font-semibold">Emojis del chat</h2>
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <li className="rounded-xl border border-border p-3 text-sm">
+            <p className="font-medium">Frimousse</p>
+            <p className="text-muted-foreground">
+              Liveblocks · <a href="https://github.com/liveblocks/frimousse" className="underline underline-offset-2 hover:text-foreground">MIT</a>
+            </p>
+          </li>
+          <li className="rounded-xl border border-border p-3 text-sm">
+            <p className="font-medium">Emojibase (datos en español, v18)</p>
+            <p className="text-muted-foreground">
+              Miles Johnson · <a href="https://github.com/milesj/emojibase" className="underline underline-offset-2 hover:text-foreground">MIT</a>
+            </p>
+          </li>
+        </ul>
       </main>
     </AppShell>
   );

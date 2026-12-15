@@ -237,3 +237,9 @@
 }
 @media (min-width: 1280px) { .game { --panel: 420px; } }
 @media (min-width: 1536px) { .game { --panel: 500px; } }
+/* Con la columna del chat a la izquierda (--left, solo desde 1700 px): el panel vuelve a 420 hasta 1900 y el tablero
+   descuenta la columna y un hueco más (3 huecos de 32 px en vez de 2) */
+@media (min-width: 1700px) {
+  .game[data-left="true"] { --left: 300px; --panel: 420px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - var(--left) - 96px - var(--aside))); }
+}
+@media (min-width: 1900px) { .game[data-left="true"] { --panel: 500px; } }

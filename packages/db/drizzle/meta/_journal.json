@@ -64,6 +64,13 @@
       "when": 1797217797507,
       "tag": "0008_public_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797293612737,
+      "tag": "0009_cool_mulholland_black",
+      "breakpoints": true
     }
   ]
 }

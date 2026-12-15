@@ -17,3 +17,8 @@ test("los ids nuevos cumplen el formato y no se repiten", () => {
   assert.ok(ids.every((id) => gameId.safeParse(id).success));
   assert.equal(new Set(ids).size, ids.length);
 });
+
+test("chat: se recorta, no puede ir vacío ni pasar de CHAT_MAX", () => {
+  assert.deepEqual(parseClient('{"type":"chat","text":"  gg  "}'), { type: "chat", text: "gg" });
+  for (const bad of ['{"type":"chat","text":"   "}', `{"type":"chat","text":"${"a".repeat(141)}"}`, '{"type":"chat"}']) assert.equal(parseClient(bad), null, bad);
+});

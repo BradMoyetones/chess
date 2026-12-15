@@ -1,8 +1,8 @@
 // Las partidas en Postgres (tablas game y rating de @chess/db). Cada jugada se guarda al momento; al terminar, resultado
 // y ratings van en una sola transacción, con la fila de la partida bloqueada para que un final no se cuente dos veces.
 import { categoryOf, INBOX_CHANNEL, inboxPayload, newGameId } from "@chess/contracts";
-import { block, db, follow, game, listen, rating, userProfile } from "@chess/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { block, db, follow, game, gameChat, listen, rating, userProfile } from "@chess/db";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { isProvisional, NEW_PLAYER, update, type Glicko } from "./glicko.ts";
 import type { GameRecord, GameStore, Player, Ratings, Termination } from "./store.ts";
 
@@ -119,6 +119,32 @@ export function pgStore(): GameStore {
           // un payload roto no tumba el servidor
         }
       });
+    },
+
+    async chatOf(gameId) {
+      const rows = await db.select().from(gameChat).where(eq(gameChat.gameId, gameId)).orderBy(asc(gameChat.id));
+      return rows.map((r) => ({ id: r.id, userId: r.userId, text: r.text, at: r.createdAt.getTime() }));
+    },
+
+    async saveChat(gameId, userId, text) {
+      const [r] = await db.insert(gameChat).values({ gameId, userId, text }).returning();
+      return { id: r!.id, userId, text, at: r!.createdAt.getTime() };
+    },
+
+    async chatOpen(a, b) {
+      const pair = (t: typeof block | typeof follow) => or(and(eq(t.userId, a), eq(t.targetId, b)), and(eq(t.userId, b), eq(t.targetId, a)));
+      const [prefs, [blocks], [follows]] = await Promise.all([
+        db.select({ id: userProfile.userId, chat: sql<string | null>`${userProfile.preferences}->>'chat'` }).from(userProfile).where(inArray(userProfile.userId, [a, b])),
+        db.select({ n: sql<number>`count(*)::int` }).from(block).where(pair(block)),
+        db.select({ n: sql<number>`count(*)::int` }).from(follow).where(pair(follow)),
+      ]);
+      if (blocks!.n > 0) return false;
+      // Sin elegir = «Todos», como el valor por defecto del ajuste en el sitio (apps/web, preferences.ts)
+      const lets = (id: string) => {
+        const chat = prefs.find((p) => p.id === id)?.chat ?? "everyone";
+        return chat === "everyone" || (chat === "friends" && follows!.n === 2);
+      };
+      return lets(a) && lets(b);
     },
 
     async createGame({ white, black, timeControl, rated }) {

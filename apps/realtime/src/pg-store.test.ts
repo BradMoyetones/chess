@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { INBOX_CHANNEL, newGameId, type Notice } from "@chess/contracts";
-import { db, follow, game, rating, user, userProfile } from "@chess/db";
+import { block, db, follow, game, rating, user, userProfile } from "@chess/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import { pgStore } from "./pg-store.ts";
 
@@ -72,4 +72,26 @@ test("amigos = se siguen los dos, «visto» y los avisos de pg_notify", { skip }
   await new Promise((r) => setTimeout(r, 500));
   await db.execute(sql`select pg_notify(${INBOX_CHANNEL}, ${JSON.stringify({ to: A, notice })})`);
   assert.deepEqual(await got, [A, notice]);
+});
+
+test("chat: guarda y devuelve en orden; se cierra con un bloqueo o con el ajuste de privacidad", { skip }, async () => {
+  const store = pgStore();
+  const id = newGameId();
+  games.push(id);
+  await db.insert(game).values({ id, whiteId: A, blackId: B, createdBy: A, base: 180, increment: 0, rated: false, status: "playing" });
+  await store.saveChat(id, A, "hola");
+  await store.saveChat(id, B, "suerte");
+  assert.deepEqual((await store.chatOf(id)).map((l) => [l.userId, l.text]), [[A, "hola"], [B, "suerte"]]);
+
+  await db.delete(follow).where(inArray(follow.userId, [A, B]));
+  assert.equal(await store.chatOpen(A, B), true); // por defecto, todos
+  await db.update(userProfile).set({ preferences: { chat: "friends" } }).where(eq(userProfile.userId, B));
+  assert.equal(await store.chatOpen(A, B), false); // B solo con amigos, y no lo son
+  await db.insert(follow).values([{ userId: A, targetId: B }, { userId: B, targetId: A }]);
+  assert.equal(await store.chatOpen(A, B), true); // ahora son amigos
+  await db.insert(block).values({ userId: A, targetId: B });
+  assert.equal(await store.chatOpen(B, A), false); // un bloqueo lo cierra en los dos sentidos
+  await db.delete(block).where(eq(block.userId, A));
+  await db.delete(follow).where(inArray(follow.userId, [A, B]));
+  await db.update(userProfile).set({ preferences: {} }).where(eq(userProfile.userId, B));
 });

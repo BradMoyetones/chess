@@ -1,13 +1,15 @@
 "use client";
 // Una partida en vivo (/game/[id]) con el reparto de chess.com: relojes en las barras de jugador, jugadas en el panel,
 // ofertas de tablas y revancha, y al final el resultado con el cambio de rating. Quien no juega la ve como espectador.
+// El chat va en una columna a la izquierda desde 1700 px (como lichess) y, más angosto, como pestaña del panel.
 import type { Color, Game } from "@chess-fw/core";
-import { FIRST_MOVE_SECONDS } from "@chess/contracts";
+import { categoryOf, FIRST_MOVE_SECONDS } from "@chess/contracts";
 import { Clock, useStore } from "@chess-fw/react";
-import { Flag, Handshake, RotateCcw, Swords, X } from "lucide-react";
+import { Flag, Handshake, Hourglass, RotateCcw, Swords, Timer, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
@@ -16,18 +18,36 @@ import { PlayerBar } from "@/features/board/player-bar";
 import type { PersonCard } from "@/features/profile/people";
 import { UserAvatar } from "@/features/profile/user-avatar";
 import { endText } from "@/features/board/status";
+import { ago } from "@/features/notifications/format";
 import { usePreferences } from "@/features/preferences/provider";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { playSound } from "@/features/sound/sounds";
+import { ChatFeed, ChatMenu, WatcherList } from "./game-chat";
+import { CATEGORY } from "./time-control-picker";
 import { useLiveGame, type LiveEvent, type LiveInfo } from "./use-live-game";
+
+/** Desde aquí el chat va en su columna (el mismo corte que .game[data-left] en globals.css) */
+const WIDE = "(min-width: 1700px)";
+function useWide() {
+  return useSyncExternalStore(
+    (fn) => {
+      const m = matchMedia(WIDE);
+      m.addEventListener("change", fn);
+      return () => m.removeEventListener("change", fn);
+    },
+    () => matchMedia(WIDE).matches,
+    () => false,
+  );
+}
+const count = (n: number) => <span className="rounded-full bg-foreground/[0.07] px-1.5 text-xs tabular-nums">{n}</span>;
 
 const CLOCK = "flex h-10 min-w-[118px] items-center justify-end rounded-lg bg-foreground/8 px-3 text-[22px] font-semibold tabular-nums text-foreground/60 data-[running]:bg-foreground data-[running]:text-background";
 const other = (c: Color): Color => (c === "white" ? "black" : "white");
 const tcLabel = ({ base, increment }: { base: number; increment: number }) => (increment ? `${base / 60} | ${increment}` : `${base / 60} min`);
 
 /** `people`: foto y bandera de cada jugador por id (las trae la página; `realtime` solo manda nombre y rating) */
-export function LiveGame({ id, people }: { id: string; people: Readonly<Record<string, PersonCard>> }) {
+export function LiveGame({ id, people, startedAt }: { id: string; people: Readonly<Record<string, PersonCard>>; startedAt: number }) {
   const { prefs } = usePreferences();
   const router = useRouter();
   const sound = prefs.sound ? prefs.soundSet : null;
@@ -55,10 +75,10 @@ export function LiveGame({ id, people }: { id: string; people: Readonly<Record<s
       </main>
     );
   }
-  return <Board key={game.getSnapshot().tree.fen + info.id} game={game} info={info} send={send} sound={sound} people={people} />;
+  return <Board key={game.getSnapshot().tree.fen + info.id} game={game} info={info} send={send} sound={sound} people={people} startedAt={startedAt} />;
 }
 
-function Board({ game, info, send, sound, people }: { game: Game; info: LiveInfo; send: ReturnType<typeof useLiveGame>["send"]; sound: string | null; people: Readonly<Record<string, PersonCard>> }) {
+function Board({ game, info, send, sound, people, startedAt }: { game: Game; info: LiveInfo; send: ReturnType<typeof useLiveGame>["send"]; sound: string | null; people: Readonly<Record<string, PersonCard>>; startedAt: number }) {
   const { prefs } = usePreferences();
   const live = useStore(game, (s) => s.live);
   const viewed = useStore(game, (s) => s.viewed);
@@ -68,6 +88,21 @@ function Board({ game, info, send, sound, people }: { game: Game; info: LiveInfo
   const livePath = useStore(game, (s) => s.livePath);
   const clock = useStore(game, (s) => s.clock);
   const [resigning, setResigning] = useState(false);
+  const wide = useWide();
+  const [tab, setTab] = useState<"moves" | "chat" | "watchers">("moves");
+  const [side, setSide] = useState<"chat" | "watchers">("chat");
+  const [muted, setMuted] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  // Tras bloquear, el chat se cierra aquí al momento (el servidor ya lo rechaza)
+  const chatInfo: LiveInfo = blocked && info.chat ? { ...info, chat: { ...info.chat, open: false } } : info;
+  // Mensajes del rival sin leer: los que llegaron mientras el chat no se veía (en el panel, otra pestaña)
+  const theirs = info.chat && info.you ? info.chat.lines.filter((l) => l.by !== info.you).length : 0;
+  const [seen, setSeen] = useState(theirs);
+  const chatVisible = wide ? side === "chat" : tab === "chat";
+  useEffect(() => {
+    if (chatVisible && !muted) setSeen(theirs);
+  }, [chatVisible, muted, theirs]);
+  const unread = !muted && theirs > seen;
   const you = info.you;
   const playing = info.status === "playing";
   const plies = lineLength(livePath);
@@ -175,6 +210,7 @@ function Board({ game, info, send, sound, people }: { game: Game; info: LiveInfo
             </>
           }
         >
+          <div className="flex h-full min-h-0 flex-col">
           {firstLeft !== null && (
             <p role="status" className="border-b border-(--border) bg-primary/8 px-4 py-2.5 text-sm font-medium">
               {live.turn === you ? `Haz tu primera jugada: quedan ${firstLeft} s` : `${info[live.turn].name} tiene ${firstLeft} s para su primera jugada`}
@@ -197,10 +233,86 @@ function Board({ game, info, send, sound, people }: { game: Game; info: LiveInfo
           )}
           {!playing && theirRematch && <p role="alert" className="border-b border-(--border) p-3 text-sm font-medium">{info[other(you ?? "white")].name} quiere la revancha</p>}
           {info.error && <p role="alert" className="border-b border-(--border) p-3 text-sm text-destructive">{info.error}</p>}
-          <MoveList root={tree} livePath={livePath} path={path} onSelect={(p) => game.navigate(p)} />
+          {wide ? (
+            <MoveList root={tree} livePath={livePath} path={path} onSelect={(p) => game.navigate(p)} />
+          ) : (
+            <Tabs value={tab} onValueChange={(v: typeof tab) => setTab(v)} className="min-h-0 flex-1 gap-0">
+              <div className="flex shrink-0 items-center border-b border-(--border) px-2">
+                <TabsList variant="line" className="flex-1 justify-start">
+                  <TabsTrigger value="moves" className="flex-none px-3 font-semibold">Jugadas</TabsTrigger>
+                  <TabsTrigger value="chat" className="flex-none px-3 font-semibold">
+                    Chat
+                    {unread && <span role="img" aria-label="Mensajes sin leer" className="size-2 rounded-full bg-[rgb(224_40_40)]" />}
+                  </TabsTrigger>
+                  <TabsTrigger value="watchers" className="flex-none px-3 font-semibold">Espectadores {count(info.watchers.length)}</TabsTrigger>
+                </TabsList>
+                {tab === "chat" && <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />}
+              </div>
+              <TabsContent value="moves" className="min-h-0 flex-1 overflow-y-auto text-base">
+                <MoveList root={tree} livePath={livePath} path={path} onSelect={(p) => game.navigate(p)} />
+              </TabsContent>
+              <TabsContent value="chat" className="min-h-0 flex-1 text-base max-lg:h-[26rem]">
+                <ChatFeed info={chatInfo} people={people} send={send} muted={muted} />
+              </TabsContent>
+              <TabsContent value="watchers" className="text-base">
+                <WatcherList names={info.watchers} />
+              </TabsContent>
+            </Tabs>
+          )}
+          </div>
         </Panel>
       }
+      left={
+        wide ? (
+          <div className="flex h-full flex-col gap-3">
+            <GameCard info={info} startedAt={startedAt} />
+            <section aria-label="Chat" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-card shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/6 dark:ring-white/10">
+              <Tabs value={side} onValueChange={(v: typeof side) => setSide(v)} className="min-h-0 flex-1 gap-0">
+                <div className="flex shrink-0 items-center border-b border-(--border) px-2">
+                  <TabsList variant="line" className="flex-1 justify-start">
+                    <TabsTrigger value="chat" className="flex-none px-3 font-semibold">
+                      Chat
+                      {unread && <span role="img" aria-label="Mensajes sin leer" className="size-2 rounded-full bg-[rgb(224_40_40)]" />}
+                    </TabsTrigger>
+                    <TabsTrigger value="watchers" className="flex-none px-3 font-semibold">Espectadores {count(info.watchers.length)}</TabsTrigger>
+                  </TabsList>
+                  <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />
+                </div>
+                <TabsContent value="chat" className="min-h-0 flex-1 text-base">
+                  <ChatFeed info={chatInfo} people={people} send={send} muted={muted} />
+                </TabsContent>
+                <TabsContent value="watchers" className="text-base">
+                  <WatcherList names={info.watchers} />
+                </TabsContent>
+              </Tabs>
+            </section>
+          </div>
+        ) : undefined
+      }
     />
+  );
+}
+
+const CATEGORY_ICON = { bullet: Zap, blitz: Zap, rapid: Timer, classical: Hourglass } as const;
+
+/** La tarjeta de la partida sobre el chat: ritmo, si cuenta para el rating, en juego o terminada y quién mira */
+function GameCard({ info, startedAt }: { info: LiveInfo; startedAt: number }) {
+  const category = categoryOf(info.timeControl);
+  const Icon = CATEGORY_ICON[category];
+  const watching = info.watchers.length;
+  return (
+    <section aria-label="La partida" className="shrink-0 rounded-[20px] bg-card p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/6 dark:ring-white/10">
+      <p className="flex items-center gap-2 font-bold">
+        <Icon className="size-[18px] text-muted-foreground" aria-hidden />
+        {CATEGORY[category]} {info.timeControl.base / 60}+{info.timeControl.increment}
+        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${info.rated ? "bg-[#779556]/15 text-[#4f6a37] dark:text-[#a9c98d]" : "bg-foreground/[0.07] text-muted-foreground"}`}>
+          {info.rated ? "Con rating" : "Amistosa"}
+        </span>
+      </p>
+      <p className="mt-1.5 text-sm text-muted-foreground">
+        {info.status === "playing" ? `Empezó ${ago(startedAt)}` : "Terminada"} · {watching ? `${watching} mirando` : "Nadie más mirando"}
+      </p>
+    </section>
   );
 }
 
