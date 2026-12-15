@@ -12,7 +12,7 @@ const ana = { id: "u-ana", name: "ana", rating: 1500, provisional: true };
 const bea = { id: "u-bea", name: "bea", rating: 1500, provisional: true };
 const record = (id: string, base = 180): GameRecord => ({ id, white: ana, black: bea, timeControl: { base, increment: 0 }, rated: false, moves: [] });
 
-const store = memoryStore([record("Fools000"), record("Resign00"), record("Draw0000"), record("Flag0000", 1), record("Again000"), record("Spoof000")]);
+const store = memoryStore([record("Fools000"), record("Resign00"), record("Draw0000"), record("Flag0000", 1), record("Again000"), record("Spoof000"), record("Chat0000"), record("Closed00")]);
 const server = createRealtimeServer({ port: 0, secret: SECRET, store, offlineGraceMs: 50 });
 after(() => server.close());
 
@@ -286,4 +286,42 @@ test("al hacerse amigos con el sitio abierto, cada uno ve al otro en línea sin 
   assert.deepEqual(await sol.until((m) => m.type === "friend"), { type: "friend", id: s2.id, online: true });
   assert.deepEqual(await teo.until((m) => m.type === "friend"), { type: "friend", id: s1.id, online: true });
   for (const c of [sol, teo]) c.close();
+});
+
+test("chat: solo los jugadores lo ven, vuelve al reconectar, tiene límite de ritmo y respeta el cierre", async () => {
+  const w = await connect(ana), b = await connect(bea), watcher = await connect({ id: "u-mira", name: "mira" });
+  for (const c of [w, b, watcher]) c.send({ type: "hello", game: "Chat0000" });
+  const first = (await w.until((m) => m.type === "chats")) as Extract<ServerMessage, { type: "chats" }>;
+  assert.deepEqual(first, { type: "chats", lines: [], open: true });
+  // Los jugadores saben quién mira; el espectador no recibe el chat ni puede escribir
+  await w.until((m) => m.type === "watchers" && m.names.includes("mira"));
+  w.send({ type: "chat", text: "  ¡suerte!  " });
+  const got = (await b.until((m) => m.type === "chat")) as Extract<ServerMessage, { type: "chat" }>;
+  assert.equal(got.line.text, "¡suerte!");
+  assert.equal(got.line.by, "white");
+  watcher.send({ type: "chat", text: "hola" });
+  await watcher.until((m) => m.type === "error" && m.code === "not-player");
+  assert.ok(!watcher.seen.some((m) => m.type === "chat" || m.type === "chats"));
+
+  // Ritmo: el sexto en menos de 10 s se rechaza
+  for (let i = 0; i < 5; i++) b.send({ type: "chat", text: `m${i}` });
+  b.send({ type: "chat", text: "de más" });
+  await b.until((m) => m.type === "error" && m.code === "chat-rate");
+
+  // Al volver, el historial llega entero (1 + 5)
+  b.close();
+  const again = await connect(bea);
+  again.send({ type: "hello", game: "Chat0000" });
+  const back = (await again.until((m) => m.type === "chats")) as Extract<ServerMessage, { type: "chats" }>;
+  assert.deepEqual(back.lines.map((l) => l.text), ["¡suerte!", "m0", "m1", "m2", "m3", "m4"]);
+  for (const c of [w, again, watcher]) c.close();
+
+  // Chat cerrado (privacidad o bloqueo): se avisa al entrar y se rechaza al escribir
+  store.chatClosed.add(`${ana.id}|${bea.id}`);
+  const w2 = await connect(ana);
+  w2.send({ type: "hello", game: "Closed00" });
+  assert.equal(((await w2.until((m) => m.type === "chats")) as Extract<ServerMessage, { type: "chats" }>).open, false);
+  w2.send({ type: "chat", text: "hola" });
+  await w2.until((m) => m.type === "error" && m.code === "chat-closed");
+  w2.close();
 });

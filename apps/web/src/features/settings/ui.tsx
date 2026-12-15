@@ -34,10 +34,11 @@ export function Row({ title, description, children, stack }: { title: string; de
   );
 }
 
+// after: el área táctil, 36 px de alto (el interruptor dibujado mide 24)
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
-      className="relative h-6 w-11 rounded-full bg-(--border) transition-colors disabled:opacity-50 aria-checked:bg-[#16a34a]">
+      className="relative h-6 w-11 rounded-full after:absolute after:-inset-1.5 bg-(--border) transition-colors disabled:opacity-50 aria-checked:bg-[#16a34a]">
       <span className={cn("absolute top-0.5 start-0.5 size-5 rounded-full bg-white shadow transition-transform", checked && "translate-x-5 rtl:-translate-x-5")} />
     </button>
   );
@@ -49,7 +50,8 @@ export function Choice<T extends string>({ value, options, label, onChange }: { 
     <div role="group" aria-label={label} className="flex w-fit rounded-[12px] bg-(--card-muted) p-1">
       {(Object.keys(options) as T[]).map((v) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => v !== value && onChange(v)}
-          className="rounded-[9px] px-3 py-1 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-[var(--glass-edge)]">
+          // after: la pulsación llega al borde del grupo, 36 px de alto (el botón dibujado mide 28)
+          className="relative rounded-[9px] px-3 py-1 text-sm after:absolute after:inset-x-0 after:-inset-y-1 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-[var(--glass-edge)]">
           {options[v]}
         </button>
       ))}

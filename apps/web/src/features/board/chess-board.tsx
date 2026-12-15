@@ -3,6 +3,7 @@
 import type { Playable } from "@chess-fw/board";
 import { Board, type BoardProps } from "@chess-fw/react";
 import { useEffect } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { usePreferences } from "@/features/preferences/provider";
 import { animationFor, type TimeControl } from "@/features/preferences/preferences";
 import { playSound, soundForMove } from "@/features/sound/sounds";
@@ -15,17 +16,21 @@ type Snapshot = { readonly path?: string; readonly premoves?: readonly unknown[]
  *  de una partida en vivo) la animación se acorta y en bala desaparece. */
 export function ChessBoard({ className, clock, ...props }: Omit<BoardProps, "pieceSet"> & { clock?: TimeControl | null }) {
   const { prefs } = usePreferences();
+  // Debajo de lg, «Fuera» se dibuja dentro: el tablero va de borde a borde y el margen de las letras le quitaría sitio
+  const mobile = useIsMobile();
   useMoveSounds(props.store, prefs.sound ? prefs.soundSet : null);
   return (
     <Board
       pieceSet={pieceSetOf(prefs.pieceSet)}
       theme={boardThemeOf(prefs.boardTheme)}
-      coordinates={prefs.coordinates === "none" ? false : prefs.coordinates}
+      coordinates={prefs.coordinates === "none" ? false : mobile ? "inside" : prefs.coordinates}
       animation={animationFor(prefs.animation, clock)}
       moveMethod={prefs.moveMethod}
       showDests={prefs.showDests}
       showLastMove={prefs.highlightLastMove}
       autoQueen={prefs.autoQueen}
+      // Soltar una pieza donde no puede ir (también la tuya fuera de turno sin premoves) suena a jugada ilegal
+      onIllegal={() => prefs.sound && playSound(prefs.soundSet, "illegal")}
       className={className ?? "w-full"}
       {...props}
     />

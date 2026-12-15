@@ -6,7 +6,9 @@ import Link from "next/link";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -18,6 +20,7 @@ import {
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { useTheme } from "@/components/ui/theme-provider";
 import { authClient } from "@/features/auth/auth-client";
+import { OnlineBadge } from "@/features/notifications/inbox";
 import { UserAvatar } from "@/features/profile/user-avatar";
 
 const THEMES = { light: "Claro", dark: "Oscuro", system: "Sistema" } as const;
@@ -29,20 +32,32 @@ export function AccountMenu({ person, place }: { person: { handle: string; image
     <DropdownMenu>
       {place === "sidebar" ? (
         <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="font-semibold" />}>
-          <UserAvatar person={person} className="size-8 rounded-lg text-sm" />
+          <UserAvatar person={person} className="size-8 text-sm">
+            <OnlineBadge self />
+          </UserAvatar>
           <span className="min-w-0 flex-1 truncate text-start">{person.handle}</span>
           <ChevronsUpDown aria-hidden />
         </DropdownMenuTrigger>
       ) : (
         <DropdownMenuTrigger
           aria-label="Tu cuenta"
-          className="flex items-center gap-2 rounded-xl py-1 ps-1 pe-3 text-sm font-semibold transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/5 max-[380px]:pe-1"
+          className="rounded-full p-0.5 transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/5"
         >
-          <UserAvatar person={person} className="size-8 rounded-lg text-sm" />
-          <span className="max-w-32 truncate max-[380px]:hidden">{person.handle}</span>
+          {/* Solo la foto, como en la propuesta: el nombre está en el menú */}
+          <UserAvatar person={person} className="size-8 text-sm">
+            <OnlineBadge self />
+          </UserAvatar>
         </DropdownMenuTrigger>
       )}
-      <DropdownMenuContent side={place === "sidebar" ? "right" : "bottom"} align="end" sideOffset={place === "sidebar" ? 10 : 6} className="w-52">
+      <DropdownMenuContent side={place === "sidebar" ? "right" : "bottom"} align="end" sideOffset={place === "sidebar" ? 19 : 6} className="w-52">
+        {place === "header" && (
+          <>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="truncate font-semibold text-foreground">{person.handle}</DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem render={<Link href={`/u/${encodeURIComponent(person.handle)}`} />}>
           <UserRound aria-hidden />
           Perfil

@@ -31,7 +31,7 @@ async function Game({ params }: { params: PageProps<"/game/[id]">["params"] }) {
   const people = Object.fromEntries([view.white, view.black].flatMap((s) => (s ? [[s.id, s] as const] : [])));
   return (
     <PreferencesProvider initial={await getPreferences()}>
-      {view.status === "open" || view.status === "declined" ? <Challenge view={view} me={me ? card(me) : null} /> : <LiveGame id={view.id} people={people} />}
+      {view.status === "open" || view.status === "declined" ? <Challenge view={view} me={me ? card(me) : null} /> : <LiveGame id={view.id} people={people} startedAt={view.startedAt} />}
     </PreferencesProvider>
   );
 }

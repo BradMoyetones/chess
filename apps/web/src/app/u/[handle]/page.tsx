@@ -23,7 +23,7 @@ import { AppShell } from "@/features/shell/app-shell";
 import { btn } from "@/features/shell/panel";
 import { getProfileByHandle, getRelation } from "@/features/social/queries";
 import { challengeProblem } from "@/features/live/challenge-rules";
-import { LastSeen, OnlineDot } from "@/features/notifications/inbox";
+import { LastSeen, OnlineBadge } from "@/features/notifications/inbox";
 import { card } from "@/features/profile/people";
 
 export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Promise<Metadata> {
@@ -99,10 +99,9 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
     <>
       <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
         {/* El punto verde solo lo ven sus amigos: el canal personal no trae la presencia de nadie más */}
-        <div className="relative w-fit">
-          <UserAvatar person={person} className="size-26 rounded-3xl text-5xl" />
-          <OnlineDot id={u} className="size-5 ring-4" />
-        </div>
+        <UserAvatar person={person} className="size-26 text-5xl">
+          <OnlineBadge id={u} className="right-1.5 bottom-1.5 ring-4 group-data-[size=default]/avatar:size-6" />
+        </UserAvatar>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="truncate text-[32px] leading-[1.1] font-[750] tracking-[-0.035em] [font-stretch:108%]">{profile.handle}</h1>

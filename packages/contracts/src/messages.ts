@@ -19,6 +19,8 @@ export type TimeControl = z.infer<typeof timeControl>;
 
 /** Segundos para la primera jugada de cada uno (el reloj aún no corre); si no llega, la partida se anula */
 export const FIRST_MOVE_SECONDS = 30;
+/** Segundos que tiene quien se desconecta en juego para volver; si no, pierde por abandono (o se anula sin jugadas) */
+export const ABANDON_SECONDS = 60;
 
 export type Category = "bullet" | "blitz" | "rapid" | "classical";
 /** Categoría de rating por el tiempo estimado de la partida, base + 40·incremento (como lichess) */
@@ -33,6 +35,9 @@ const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789"
 export const newGameId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => ID_CHARS[b % ID_CHARS.length]).join("");
 const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 const color = z.enum(["white", "black"]);
+
+/** Largo máximo de un mensaje del chat de partida (como lichess) */
+export const CHAT_MAX = 140;
 
 // Cliente → servidor
 export const clientMessage = z.discriminatedUnion("type", [
@@ -50,6 +55,8 @@ export const clientMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("pool"), action: z.enum(["join", "leave"]), timeControl: timeControl.optional(), rated: z.boolean().optional() }),
   /** El canal personal, abierto mientras se navega: presencia de los amigos y avisos al instante */
   z.object({ type: z.literal("inbox") }),
+  /** Un mensaje en el chat de la partida (solo los dos jugadores) */
+  z.object({ type: z.literal("chat"), text: z.string().trim().min(1).max(CHAT_MAX) }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 
@@ -91,6 +98,10 @@ export type Notice = z.infer<typeof notice>;
 export const inboxPayload = z.object({ to: z.string(), notice });
 export const INBOX_CHANNEL = "chess_inbox";
 
+/** Una línea del chat de partida: quién (por color), qué y cuándo */
+export const chatLine = z.object({ id: z.number().int(), by: color, text: z.string(), at: z.number() });
+export type ChatLine = z.infer<typeof chatLine>;
+
 // Servidor → cliente. Todos los que cambian la partida llevan `v`.
 const versioned = { v: z.number().int().min(1) };
 export const serverMessage = z.discriminatedUnion("type", [
@@ -111,7 +122,17 @@ export const serverMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("friends"), online: z.array(z.string()) }),
   z.object({ type: z.literal("friend"), id: z.string(), online: z.boolean() }),
   z.object({ type: z.literal("notice"), notice }),
-  z.object({ type: z.literal("error"), code: z.enum(["bad-message", "not-found", "not-your-turn", "illegal", "not-player", "ended"]), message: z.string() }),
+  /** Chat de partida, solo a los jugadores y sin `v` (no cambia la partida): el historial al entrar, con si el chat está
+   *  abierto entre los dos (privacidad y bloqueos), y luego cada línea nueva */
+  z.object({ type: z.literal("chats"), lines: z.array(chatLine), open: z.boolean() }),
+  z.object({ type: z.literal("chat"), line: chatLine }),
+  /** Quiénes miran la partida (sin los jugadores), a todos los conectados */
+  z.object({ type: z.literal("watchers"), names: z.array(z.string()) }),
+  z.object({
+    type: z.literal("error"),
+    code: z.enum(["bad-message", "not-found", "not-your-turn", "illegal", "not-player", "ended", "chat-closed", "chat-rate"]),
+    message: z.string(),
+  }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessage>;
 

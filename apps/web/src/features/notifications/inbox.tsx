@@ -5,6 +5,7 @@
 import { parseServer, type Notice } from "@chess/contracts";
 import { cn } from "cn";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { AvatarBadge } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/sonner";
 import { countUnread } from "./actions";
 import { ago } from "./format";
@@ -13,13 +14,15 @@ import { NoticeToast } from "./notice-toast";
 type Inbox = {
   /** Amigos con el sitio abierto ahora */
   readonly online: ReadonlySet<string>;
+  /** El canal está abierto: tu propia presencia */
+  readonly connected: boolean;
   readonly unread: number;
   setUnread(fn: (n: number) => number): void;
   /** Avisos que llegaron en vivo desde que se abrió la página (la campana los suma a su lista) */
   readonly live: readonly Notice[];
 };
 
-const Ctx = createContext<Inbox>({ online: new Set(), unread: 0, setUnread: () => {}, live: [] });
+const Ctx = createContext<Inbox>({ online: new Set(), connected: false, unread: 0, setUnread: () => {}, live: [] });
 export const useInbox = () => useContext(Ctx);
 
 /** Cuánto se ve el aviso de un reto: luego sigue en la campana */
@@ -27,6 +30,7 @@ export const CHALLENGE_TOAST_MS = 30_000;
 
 export function InboxProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState<ReadonlySet<string>>(new Set());
+  const [connected, setConnected] = useState(false);
   const [unread, setUnreadState] = useState(0);
   const [live, setLive] = useState<readonly Notice[]>([]);
   const setUnread = useRef((fn: (n: number) => number) => setUnreadState(fn)).current;
@@ -71,6 +75,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
       ws = new WebSocket(`${url}?ticket=${encodeURIComponent(ticket)}`);
       ws.onopen = () => {
         retry = 0;
+        setConnected(true);
         ws?.send(JSON.stringify({ type: "inbox" }));
         // Los proxys cierran un socket callado: un ping cada 30 s lo mantiene
         ping = setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: "ping", t: performance.now() })), 30_000);
@@ -79,6 +84,7 @@ export function InboxProvider({ children }: { children: ReactNode }) {
       ws.onclose = () => {
         clearInterval(ping);
         setOnline(new Set());
+        setConnected(false);
         if (!closed) reconnect = setTimeout(connect, Math.min(30_000, 1000 * 2 ** retry++));
       };
     };
@@ -91,14 +97,15 @@ export function InboxProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <Ctx.Provider value={{ online, unread, setUnread, live }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ online, connected, unread, setUnread, live }}>{children}</Ctx.Provider>;
 }
 
-/** El punto verde de un amigo en línea, sobre la esquina de su foto (el contenedor va con `relative`) */
-export function OnlineDot({ id, className }: { id: string; className?: string }) {
-  const { online } = useInbox();
-  if (!online.has(id)) return null;
-  return <span role="img" aria-label="En línea" className={cn("absolute -end-0.5 -bottom-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-background", className)} />;
+/** El punto verde de en línea, con el AvatarBadge de shadcn: va como hijo de `UserAvatar`. `id` = un amigo (solo los
+ *  amigos traen presencia); `self` = tu propio avatar, en línea mientras el canal está abierto */
+export function OnlineBadge({ id, self, className }: { id?: string; self?: boolean; className?: string }) {
+  const { online, connected } = useInbox();
+  if (!(self ? connected : id !== undefined && online.has(id))) return null;
+  return <AvatarBadge role="img" aria-label="En línea" className={cn("bg-emerald-500", className)} />;
 }
 
 /** Para amigos: «En línea» o hace cuánto se le vio por última vez */

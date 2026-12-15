@@ -26,6 +26,9 @@ export interface BoardOptions {
   /** Where pieces may be premoved while waiting. */
   readonly premoveDests?: Dests | null
   readonly premoves?: readonly MoveInput[]
+  /** Whose pieces the user can pick up even when they have nowhere to go now (off turn, without premoves): they
+   *  follow the pointer and go back when dropped, like chess.com. Missing or null: only pieces that can move. */
+  readonly grabColor?: Color | 'both' | null
   readonly lastMove?: { readonly from: Square; readonly to: Square } | null
   readonly check?: Square | null
   /** Arrows and circles from the app (analysis, hints). Users draw their own with right-click. */
@@ -51,6 +54,8 @@ export interface BoardOptions {
   readonly onMove?: (move: MoveInput) => void
   readonly onPremove?: (move: MoveInput) => void
   readonly onPremoveCancel?: () => void
+  /** A dragged piece was dropped on another square it cannot go to (the app plays its illegal-move sound). */
+  readonly onIllegal?: () => void
   readonly onShapesChange?: (shapes: readonly Shape[]) => void
   /** Every click or keyboard press on a square, before the board handles it (editors place pieces with it). */
   readonly onSquareClick?: (square: Square) => void
@@ -77,7 +82,7 @@ const SQUARE = 'R'
 
 export function createBoard(container: HTMLElement, initial: BoardOptions): Board {
   const uid = `cfw${++boards}`
-  let o: Required<Omit<BoardOptions, 'theme' | 'onMove' | 'onPremove' | 'onPremoveCancel' | 'onShapesChange' | 'onSquareClick'>> & BoardOptions = {
+  let o: Required<Omit<BoardOptions, 'theme' | 'onMove' | 'onPremove' | 'onPremoveCancel' | 'onIllegal' | 'onShapesChange' | 'onSquareClick'>> & BoardOptions = {
     theme: DEFAULT_THEME,
     geometry: STANDARD,
     orientation: 'white',
@@ -85,6 +90,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     dests: null,
     premoveDests: null,
     premoves: [],
+    grabColor: null,
     lastMove: null,
     check: null,
     shapes: [],
@@ -369,11 +375,16 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     live.textContent = o.describe(sq, o.pieces.get(sq))
   }
 
+  const grabbable = (sq: Square) => {
+    const color = o.pieces.get(sq)?.color
+    return !!color && (o.grabColor === 'both' || o.grabColor === color)
+  }
+
   // A click (pointer or keyboard) on a square.
   function press(sq: Square | null): void {
     if (sq) o.onSquareClick?.(sq)
     if (selected && sq && o.moveMethod !== 'drag' && destsFrom(selected).includes(sq)) return attempt(selected, sq)
-    if (sq && (o.dests?.has(sq) || o.premoveDests?.has(sq))) selected = sq
+    if (sq && (o.dests?.has(sq) || o.premoveDests?.has(sq) || grabbable(sq))) selected = sq
     else {
       if (o.premoves.length) o.onPremoveCancel?.()
       selected = null
@@ -456,6 +467,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     if (d.moved) {
       if (to && to !== d.from && destsFrom(d.from).includes(to)) attempt(d.from, to, d.node)
       else {
+        if (to && to !== d.from) o.onIllegal?.()
         selected = to === d.from ? selected : null
         settle(d.node)
         drawMarks()

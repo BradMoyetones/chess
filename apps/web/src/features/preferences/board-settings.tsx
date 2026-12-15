@@ -7,10 +7,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SettingsFields } from "./fields";
 import { TABS, type Tab } from "./preferences";
 
+// after: 40 px para el dedo alrededor del icono de 24
 export function BoardSettings({ className }: { className?: string }) {
   return (
     <Dialog>
-      <DialogTrigger aria-label="Ajustes del tablero" className={`grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground ${className ?? ""}`}>
+      <DialogTrigger aria-label="Ajustes del tablero" className={`grid size-6 place-items-center rounded-md after:absolute after:-inset-2 text-muted-foreground transition-colors hover:text-foreground ${className ?? ""}`}>
         <Settings className="size-4" aria-hidden />
       </DialogTrigger>
       <DialogContent className="flex max-h-[85dvh] flex-col gap-4 sm:max-w-xl">

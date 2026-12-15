@@ -34,6 +34,7 @@ export const SETTINGS = {
   engineLines: { tab: "analysis", kind: "choice", label: "Líneas del motor", options: { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" }, default: "3" },
   engineTime: { tab: "analysis", kind: "choice", label: "Tiempo máximo", options: { 3: "3 s", 5: "5 s", 10: "10 s", 20: "20 s", 30: "30 s", none: "Sin límite" }, default: "5" },
   challenges: { tab: "privacy", kind: "choice", label: "Quién te puede retar", description: "Desde tu perfil o tu lista de amigos. El enlace de «Jugar con un amigo» sirve para cualquiera que lo tenga.", options: { everyone: "Todos", friends: "Solo amigos", nobody: "Nadie" }, default: "everyone" },
+  chat: { tab: "privacy", kind: "choice", label: "Quién te escribe en partida", description: "El chat es solo entre los dos jugadores. Si alguno lo limita, el chat de esa partida se cierra para ambos.", options: { everyone: "Todos", friends: "Solo amigos", nobody: "Nadie" }, default: "everyone" },
   notifyFollow: { tab: "notifications", kind: "toggle", label: "Nuevos seguidores", description: "Alguien empezó a seguirte.", default: true },
   notifyFriend: { tab: "notifications", kind: "toggle", label: "Nuevos amigos", description: "Alguien que sigues te siguió de vuelta.", default: true },
   notifyAccepted: { tab: "notifications", kind: "toggle", label: "Retos aceptados", description: "Alguien aceptó tu reto. Los retos que te hacen llegan siempre; quién puede retarte se elige en Privacidad.", default: true },

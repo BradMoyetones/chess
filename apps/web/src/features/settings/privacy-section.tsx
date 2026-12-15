@@ -41,7 +41,7 @@ export function PrivacySection({ name, showName, blocked }: { name: string; show
       </section>
 
       <section>
-        <SectionHeader title="Retos" description="Quién puede mandarte un reto directo; te llega a la campana y como aviso." />
+        <SectionHeader title="Retos y chat" description="Quién puede mandarte un reto directo y quién te escribe durante una partida." />
         <SettingsFields tab="privacy" />
       </section>
 

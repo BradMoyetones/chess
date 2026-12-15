@@ -118,7 +118,7 @@ export function ThemeButton() {
 export function SideNav({ path }: { path: string }) {
   const { state } = useSidebar();
   return (
-    <NavigationMenu orientation="vertical" side="right" sideOffset={10} aria-label="Secciones" className="w-full max-w-none flex-none items-stretch">
+    <NavigationMenu orientation="vertical" side="right" sideOffset={19} aria-label="Secciones" className="w-full max-w-none flex-none items-stretch">
       <NavigationMenuList className="flex-col items-stretch gap-1">
         {NAV.map((e) => (
           <NavigationMenuItem key={e.href}>
@@ -127,7 +127,7 @@ export function SideNav({ path }: { path: string }) {
               render={<Link href={e.href} aria-current={current(inEntry(e, path))} />}
               className={cn(
                 sidebarMenuButtonVariants(),
-                "justify-start font-semibold text-muted-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-[var(--glass-edge)] data-popup-open:bg-sidebar-accent [&_[data-slot=navigation-menu-chevron]]:hidden",
+                "justify-start font-semibold text-muted-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground [&_[data-slot=navigation-menu-chevron]]:hidden",
               )}
             >
               <NavIcon name={e.icon} />

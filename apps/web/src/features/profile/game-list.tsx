@@ -33,7 +33,7 @@ function Player({ seat, color, bold }: { seat: Seat; color: "white" | "black"; b
       <span aria-label={color === "white" ? "Blancas" : "Negras"} className={`size-2.5 shrink-0 rounded-[3px] ring-1 ring-foreground/30 ${color === "white" ? "bg-white" : "bg-neutral-900"}`} />
       {seat.person ? (
         <>
-          <UserAvatar person={seat.person} className="size-5 rounded-[5px] text-[10px]" />
+          <UserAvatar person={seat.person} className="size-5 text-[10px]" />
           <Link href={`/u/${encodeURIComponent(name)}`} className="relative z-10 truncate hover:underline">{name}</Link>
           <Flag country={seat.person.country} size={14} />
         </>

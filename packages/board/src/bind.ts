@@ -44,6 +44,8 @@ export function bind(board: Board, store: Playable, options: BindOptions = {}): 
       check: v.check,
       dests: canMove ? v.dests : null,
       premoveDests: atLive ? (s.premoveDests ?? null) : null,
+      // Your pieces still follow the pointer off turn (they go back when dropped), like chess.com
+      grabColor: atLive && playing && color !== 'both' ? color : null,
       premoves: s.premoves ?? [],
     })
   })

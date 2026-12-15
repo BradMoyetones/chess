@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { ChallengeDialog } from "@/features/live/challenge-dialog";
 import { ago, tcLabel } from "@/features/notifications/format";
-import { OnlineDot, useInbox } from "@/features/notifications/inbox";
+import { OnlineBadge, useInbox } from "@/features/notifications/inbox";
 import { Flag } from "@/features/profile/flag";
 import { UserAvatar } from "@/features/profile/user-avatar";
 import { btn } from "@/features/shell/panel";
@@ -24,8 +24,9 @@ export function FriendList({ friends, empty }: { friends: readonly FriendInfo[];
         return (
           <li key={f.id} className="flex items-center gap-3 px-4 py-2.5">
             <Link href={`/u/${encodeURIComponent(f.handle)}`} className="relative shrink-0">
-              <UserAvatar person={f} className="size-9 text-sm" />
-              <OnlineDot id={f.id} />
+              <UserAvatar person={f} className="size-9 text-sm">
+                <OnlineBadge id={f.id} />
+              </UserAvatar>
             </Link>
             <div className="min-w-0 flex-1">
               <Link href={`/u/${encodeURIComponent(f.handle)}`} className="flex items-center gap-1.5 text-sm font-semibold hover:underline">

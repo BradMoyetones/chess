@@ -10,8 +10,17 @@ export function MoveList({ root, livePath, path, onSelect }: { root: TreeNode; l
   const { notation } = usePreferences().prefs;
   const current = useRef<HTMLButtonElement>(null);
   const line = lineTo(root, livePath).slice(1); // sin la raíz
+  // Solo se desplaza la caja de la lista: scrollIntoView movía también la ventana, y en el teléfono la página bajaba
+  // con cada jugada
   useEffect(() => {
-    current.current?.scrollIntoView({ block: "nearest" });
+    const el = current.current;
+    let box = el?.parentElement;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (!el || !box) return;
+    const r = el.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop += r.top - b.top;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
   }, [path]);
   if (!line.length) return <p className="px-4 py-3 text-sm text-muted-foreground">Aún no hay jugadas.</p>;
 
@@ -25,7 +34,8 @@ export function MoveList({ root, livePath, path, onSelect }: { root: TreeNode; l
   const startMove = Math.ceil(first.ply / 2);
 
   return (
-    <ol className="text-sm">
+    // En el teléfono el panel crece con la página: la lista tiene alto máximo y scroll propio, como en chess.com
+    <ol className="text-sm max-lg:max-h-52 max-lg:overflow-y-auto">
       {rows.map((row, r) => (
         <li key={r} className="grid grid-cols-[3rem_1fr_1fr] items-center px-2 odd:bg-foreground/[0.03]">
           <span className="ps-2 text-muted-foreground">{startMove + r}.</span>

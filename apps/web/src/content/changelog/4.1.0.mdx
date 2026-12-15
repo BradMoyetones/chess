@@ -1,0 +1,32 @@
+---
+title: Tu pieza, también fuera de turno
+description: El tablero deja agarrar tus piezas mientras el rival piensa, aunque no uses premoves, y avisa cuando sueltas una pieza donde no puede ir.
+date: 2026-12-14
+icon: cursor
+tint: "#779556"
+tags: [board]
+highlights:
+  - icon: cursor
+    title: Agarrar sin esperar tu turno
+    text: Tu pieza sigue al dedo o al ratón y vuelve a su casilla al soltarla, como en chess.com.
+    to: agarrar-sin-esperar-tu-turno
+changes:
+  new:
+    - "@chess-fw/board: grabColor, para agarrar las piezas de un color aunque ahora no tengan jugadas."
+    - "@chess-fw/board: onIllegal, cuando una pieza arrastrada cae en una casilla a la que no puede ir."
+  improved:
+    - "@chess-fw/board: bind() deja agarrar las piezas de quien juega durante toda la partida."
+---
+
+## Agarrar sin esperar tu turno
+
+Mientras el rival piensa, tus piezas ya no quedan quietas: con `grabColor` el tablero deja levantarlas, se centran en
+el puntero y, al soltarlas, vuelven a su casilla. Si usas premoves no cambia nada: la jugada queda marcada como siempre.
+`bind()` lo activa solo para quien juega, en la posición actual y mientras la partida sigue.
+
+```ts
+const board = createBoard(el, { pieceSet, grabColor: 'white', onIllegal: () => sounds.play('illegal') })
+```
+
+`onIllegal` avisa cuando una pieza arrastrada cae en otra casilla a la que no puede ir, en tu turno o fuera de él. El
+sonido lo pone tu app.

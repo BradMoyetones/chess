@@ -2,14 +2,15 @@
 // Retos por enlace («Jugar con un amigo»): crear deja un asiento ocupado y la partida en `open`; quien abre el enlace y
 // acepta ocupa el otro y la partida pasa a `playing`, que es cuando `realtime` la toma. Ritmos solo de la rejilla.
 // Un reto directo (`to`, desde un perfil o Amigos) solo lo acepta o rechaza esa persona, y le llega como aviso.
-import { newGameId, TIME_CONTROLS } from "@chess/contracts";
-import { db, game, notification } from "@chess/db";
+import { gameId, newGameId, TIME_CONTROLS } from "@chess/contracts";
+import { db, game, notification, report } from "@chess/db";
 import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { getUser } from "@/features/auth/session";
 import { notify } from "@/features/notifications/notices";
 import { getProfile } from "@/features/profile/profiles";
 import { isBlockedBetween } from "@/features/social/queries";
 import { challengeProblem } from "./challenge-rules";
+import { isReportReason } from "./chat-rules";
 
 const player = async () => {
   const user = await getUser();
@@ -39,10 +40,11 @@ export async function acceptChallenge(id: string): Promise<{ ok: true } | { erro
   const [open] = await db.select({ createdBy: game.createdBy, invitedId: game.invitedId }).from(game).where(eq(game.id, id));
   if (open?.invitedId && open.invitedId !== me.id) return { error: "Este reto es para otra persona." };
   if (open?.createdBy && (await isBlockedBetween(open.createdBy, me.id))) return { error: "No puedes aceptar este reto." };
-  // Un solo UPDATE condicionado ocupa el asiento libre y empieza la partida: si dos lo aceptan a la vez, entra uno
+  // Un solo UPDATE condicionado ocupa el asiento libre y empieza la partida: si dos lo aceptan a la vez, entra uno.
+  // created_at pasa a ser la hora de inicio (lo que muestra «Empezó hace…»), no la del reto
   const [taken] = await db
     .update(game)
-    .set({ status: "playing", whiteId: sql`coalesce(${game.whiteId}, ${me.id})`, blackId: sql`coalesce(${game.blackId}, ${me.id})` })
+    .set({ status: "playing", createdAt: sql`now()`, whiteId: sql`coalesce(${game.whiteId}, ${me.id})`, blackId: sql`coalesce(${game.blackId}, ${me.id})` })
     .where(and(eq(game.id, id), eq(game.status, "open"), ne(game.createdBy, me.id), or(isNull(game.whiteId), isNull(game.blackId))))
     .returning({ id: game.id });
   if (!taken) return { error: "Este reto ya no está disponible." };
@@ -63,4 +65,16 @@ export async function declineChallenge(id: string): Promise<void> {
 export async function cancelChallenge(id: string): Promise<void> {
   const me = await player();
   if (me) await db.delete(game).where(and(eq(game.id, id), eq(game.status, "open"), eq(game.createdBy, me.id)));
+}
+
+/** Reportar al rival desde el chat de una partida: solo a quien jugó contra ti en ella, una vez por partida */
+export async function reportPlayer(id: string, reason: string): Promise<{ ok: true } | { error: string }> {
+  const me = await player();
+  if (!me) return { error: "Entra para reportar." };
+  if (!gameId.safeParse(id).success || !isReportReason(reason)) return { error: "Reporte no válido." };
+  const [g] = await db.select({ white: game.whiteId, black: game.blackId }).from(game).where(eq(game.id, id));
+  const target = g?.white === me.id ? g.black : g?.black === me.id ? g.white : null;
+  if (!target) return { error: "Solo puedes reportar a tu rival de esta partida." };
+  await db.insert(report).values({ reporterId: me.id, targetId: target, gameId: id, reason }).onConflictDoNothing();
+  return { ok: true };
 }

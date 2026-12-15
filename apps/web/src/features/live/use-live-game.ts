@@ -4,7 +4,10 @@
 // al momento en el espejo y se envía; si el servidor la rechaza, el espejo se rehace con su estado. Al caerse la
 // conexión, se reconecta pidiendo solo los eventos que faltan.
 import { createGame, lineTo, type Color, type Game } from "@chess-fw/core";
-import { parseServer, type ClientMessage, type GameState } from "@chess/contracts";
+import { ABANDON_SECONDS, categoryOf, parseServer, type ChatLine, type ClientMessage, type GameState } from "@chess/contracts";
+import { WHY } from "@/features/board/status";
+import { answerLog } from "./chat-rules";
+import { CATEGORY } from "./time-control-picker";
 import { useEffect, useRef, useState } from "react";
 
 export type LiveInfo = Omit<GameState, "moves" | "clock" | "running"> & {
@@ -14,7 +17,24 @@ export type LiveInfo = Omit<GameState, "moves" | "clock" | "running"> & {
   /** La revancha empezó: su id */
   readonly next: string | null;
   readonly error: string | null;
+  /** Chat de partida, solo para los jugadores (null para quien mira o hasta que llega): líneas y si está abierto */
+  readonly chat: { readonly lines: readonly ChatLine[]; readonly open: boolean } | null;
+  /** Un aviso del chat (ritmo, chat cerrado) */
+  readonly chatNote: string | null;
+  /** Quiénes miran, sin los jugadores */
+  readonly watchers: readonly string[];
+  /** El registro de lo que pasa, para mezclar con el chat: se unió, se desconectó, tablas, revancha, resultado */
+  readonly log: readonly LogLine[];
 };
+/** `until`: el rival se desconectó en juego y tiene hasta ese momento para volver (se muestra la cuenta atrás) */
+export type LogLine = { readonly at: number; readonly text: string; readonly until?: number };
+
+const tcText = (tc: GameState["timeControl"]) => `${CATEGORY[categoryOf(tc)]} ${tc.base / 60}+${tc.increment}`;
+function endLine(result: GameState["result"], termination: NonNullable<GameState["termination"]>) {
+  if (termination === "abort") return "Partida anulada";
+  const head = result === "1-0" ? "Ganan las blancas" : result === "0-1" ? "Ganan las negras" : "Tablas";
+  return [head, WHY[termination]].filter(Boolean).join(" ");
+}
 export type LiveEvent = { readonly kind: "offer"; readonly what: "draw" | "rematch" } | { readonly kind: "end" };
 
 /** `premoves`: el ajuste «Permitir premoves» (se aplica al montar el espejo, como en las partidas contra el bot) */
@@ -74,9 +94,28 @@ export function useLiveGame(id: string, onEvent?: (e: LiveEvent) => void, premov
       });
       game = g;
       const { moves: _moves, clock: _clock, running: _running, ...rest } = state;
-      info = { ...rest, you, online: info?.online ?? { white: true, black: true }, connected: true, next: info?.next ?? null, error: null };
+      // El inicio va primero (at 0); el resto del registro y el chat siguen igual tras reconectar
+      const start = { at: 0, text: `Partida ${state.status === "playing" ? "iniciada" : "terminada"} · ${tcText(state.timeControl)} · ${state.rated ? "con rating" : "amistosa"}` };
+      info = {
+        ...rest,
+        you,
+        online: info?.online ?? { white: true, black: true },
+        connected: true,
+        next: info?.next ?? null,
+        error: null,
+        chat: info?.chat ?? null,
+        chatNote: null,
+        watchers: info?.watchers ?? [],
+        log: info?.log ?? [start],
+      };
       publish();
     };
+
+    // Una línea del registro, con nombres para los dos (como en la maqueta: «Bradfield ofreció tablas»)
+    const say = (text: string, until?: number) => info && update({ log: [...info.log, { at: Date.now(), text, ...(until ? { until } : {}) }] });
+    const answer = (offer: string, suffix: string, alone: string) => info && update({ log: answerLog(info.log, offer, suffix, alone, Date.now()) });
+    const name = (c: Color) => info?.[c].name ?? "";
+    const rival = (c: Color): Color => (c === "white" ? "black" : "white");
 
     const onMessage = (raw: string) => {
       const m = parseServer(raw);
@@ -101,25 +140,44 @@ export function useLiveGame(id: string, onEvent?: (e: LiveEvent) => void, premov
             apply(() => g.end(m.result, m.termination));
           }
           update({ status: "ended", result: m.result, termination: m.termination, ratings: m.ratings, drawOffer: null });
+          say(endLine(m.result, m.termination));
           return onEvent?.({ kind: "end" });
         case "draw":
           update({ drawOffer: m.action === "offer" ? m.by : null });
+          if (m.action === "offer") say(`${name(m.by)} ofreció tablas`);
+          else answer(`${name(rival(m.by))} ofreció tablas`, " · rechazadas", `${name(m.by)} rechazó las tablas`);
           if (m.action === "offer" && m.by !== info?.you) onEvent?.({ kind: "offer", what: "draw" });
           return;
         case "rematch":
           update({ rematchOffer: m.action === "offer" ? m.by : null });
+          if (m.action === "offer") say(`${name(m.by)} pidió la revancha`);
+          else answer(`${name(rival(m.by))} pidió la revancha`, " · rechazada", `${name(m.by)} rechazó la revancha`);
           if (m.action === "offer" && m.by !== info?.you) onEvent?.({ kind: "offer", what: "rematch" });
           return;
         case "next":
           return update({ next: m.game });
         case "presence":
-          return info ? update({ online: { ...info.online, [m.color]: m.online } }) : undefined;
+          if (!info) return;
+          // Del rival: se unió (la primera vez), se desconectó y volvió. De uno mismo no hace falta decir nada
+          if (m.color !== info.you) {
+            if (!m.online) say(`${name(m.color)} se desconectó`, info.status === "playing" ? Date.now() + ABANDON_SECONDS * 1000 : undefined);
+            else say(`${name(m.color)} ${info.online[m.color] ? "se unió" : "volvió"}`);
+          }
+          return update({ online: { ...info.online, [m.color]: m.online } });
+        case "chats":
+          return update({ chat: { lines: m.lines, open: m.open } });
+        case "chat":
+          return info?.chat ? update({ chat: { ...info.chat, lines: [...info.chat.lines, m.line] }, chatNote: null }) : undefined;
+        case "watchers":
+          return update({ watchers: m.names });
         case "pong":
           rtt = rtt * 0.7 + (performance.now() - m.t) * 0.3;
           return;
         case "error":
           // Una jugada que el servidor no aceptó: el espejo se rehace con su estado
           if (m.code === "illegal" || m.code === "not-your-turn") return out({ type: "hello", game: id });
+          if (m.code === "chat-closed") return update({ chat: info?.chat ? { ...info.chat, open: false } : null, chatNote: m.message });
+          if (m.code === "chat-rate") return update({ chatNote: m.message });
           return info ? update({ error: m.message }) : setError(m.message);
       }
     };

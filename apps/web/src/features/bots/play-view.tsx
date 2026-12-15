@@ -4,10 +4,12 @@
 import { createGame, positionOf, START_FEN, type Color } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
 import { categoryOf, TIME_CONTROLS } from "@chess/contracts";
-import { Bot as BotIcon, Flag, RotateCcw, Search, Swords, Undo2, Users, Zap } from "lucide-react";
+import { Bot as BotIcon, Flag, Microscope, RotateCcw, Search, Swords, Undo2, Users, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
@@ -20,9 +22,12 @@ import { playSound } from "@/features/sound/sounds";
 import { createChallenge } from "@/features/live/actions";
 import { CATEGORY, TimeControlPicker } from "@/features/live/time-control-picker";
 import { usePool } from "@/features/live/use-pool";
+import { OngoingList } from "@/features/live/ongoing-list";
+import type { Ongoing } from "@/features/live/ongoing";
 import { FriendList } from "@/features/social/friend-list";
 import type { FriendInfo } from "@/features/social/friends";
 import { Choice, Note, Switch } from "@/features/settings/ui";
+import { BarIcon, BarNav, BarNotice, BarRow, BarSeparator, inBar, usePhoneLayout } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { BotAvatar } from "./bot-avatar";
@@ -33,9 +38,13 @@ const MODES = { quick: "Partida rápida", bots: "Bots", friend: "Con un amigo" }
 type Side = keyof typeof SIDES;
 const START = positionOf(START_FEN);
 
-/** `initialMode`: el de ?mode= en la URL, si es uno de MODES. `friends`: para la pestaña Amigos (null sin sesión) */
-export function PlayView({ me, signedIn, initialMode, friends }: { me: string; signedIn: boolean; initialMode?: string; friends: readonly FriendInfo[] | null }) {
-  const [pane, setPane] = useState<"new" | "friends">("new");
+type Pane = "new" | "friends" | "ongoing";
+const PANES = [["new", "Nueva partida"], ["friends", "Amigos"], ["ongoing", "En curso"]] as const;
+
+/** `initialMode`: el de ?mode= en la URL, si es uno de MODES. `friends` y `ongoing`: para las pestañas Amigos y En curso
+ *  (null sin sesión) */
+export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: string; signedIn: boolean; initialMode?: string; friends: readonly FriendInfo[] | null; ongoing: readonly Ongoing[] | null }) {
+  const [pane, setPane] = useState<Pane>("new");
   const { prefs } = usePreferences();
   const router = useRouter();
   const [mode, setMode] = useState<keyof typeof MODES>(initialMode && Object.hasOwn(MODES, initialMode) ? (initialMode as keyof typeof MODES) : signedIn ? "quick" : "bots");
@@ -84,8 +93,8 @@ export function PlayView({ me, signedIn, initialMode, friends }: { me: string; s
         <Panel
           icon={mode === "bots" ? BotIcon : mode === "quick" ? Zap : Users}
           title={mode === "bots" ? "Jugar contra bots" : mode === "quick" ? "Partida rápida" : "Jugar con un amigo"}
-          footer={
-            pane === "friends" ? null : mode === "bots" ? (
+          {...inBar(
+            pane !== "new" ? null : mode === "bots" ? (
               <button type="button" className={btn.big} onClick={() => start()}>Jugar</button>
             ) : !signedIn ? (
               <Link href="/login?next=/play" className={btn.big}>Entrar para jugar</Link>
@@ -97,31 +106,36 @@ export function PlayView({ me, signedIn, initialMode, friends }: { me: string; s
               )
             ) : (
               <button type="button" className={btn.big} disabled={creating} onClick={challenge}>Crear reto</button>
-            )
-          }
-        >
-          {friends && (
-            <div role="tablist" aria-label="Panel" className="flex border-b border-(--border) px-3">
-              {(["new", "friends"] as const).map((p) => (
-                <button key={p} type="button" role="tab" aria-selected={pane === p} onClick={() => setPane(p)}
-                  className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground aria-selected:border-foreground aria-selected:text-foreground">
-                  {p === "new" ? "Nueva partida" : "Amigos"}
-                  {p === "friends" && <span className="rounded-full bg-foreground/[0.07] px-1.5 text-xs tabular-nums">{friends.length}</span>}
-                </button>
-              ))}
-            </div>
+            ),
           )}
-          {pane === "friends" && friends ? (
-            <>
+        >
+          <Tabs value={pane} onValueChange={(v: Pane) => setPane(v)} className="gap-0">
+          {friends && ongoing && (
+            <TabsList variant="line" className="w-full justify-start border-b border-(--border) px-3">
+              {PANES.map(([p, label]) => (
+                <TabsTrigger key={p} value={p} className="flex-none px-3 font-semibold">
+                  {label}
+                  {p !== "new" && <span className="rounded-full bg-foreground/[0.07] px-1.5 text-xs tabular-nums">{(p === "friends" ? friends : ongoing).length}</span>}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          )}
+          {friends && (
+            <TabsContent value="friends" className="text-base">
               <Link href="/friends?tab=search" className="mx-4 mt-3 flex h-10 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground ring-1 ring-(--border) transition-colors hover:text-foreground">
                 <Search className="size-4" aria-hidden /> Buscar personas
               </Link>
               <div className="py-1.5">
                 <FriendList friends={friends} empty="Aún no tienes amigos: son las personas que se siguen contigo. Búscalas y síguelas." />
               </div>
-            </>
-          ) : (
-          <>
+            </TabsContent>
+          )}
+          {ongoing && (
+            <TabsContent value="ongoing" className="text-base">
+              <OngoingList games={ongoing} />
+            </TabsContent>
+          )}
+          <TabsContent value="new" className="text-base">
           <div className="border-b border-(--border) p-3">
             <Choice value={mode} options={MODES} label="Modo" onChange={(m) => { pool.stop(); setMode(m); }} />
           </div>
@@ -185,8 +199,8 @@ export function PlayView({ me, signedIn, initialMode, friends }: { me: string; s
           </div>
           </>
           )}
-          </>
-          )}
+          </TabsContent>
+          </Tabs>
         </Panel>
       }
     />
@@ -199,6 +213,7 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
   const { prefs } = usePreferences();
   const game = useGame(() => createGame(prefs.premoves ? { premove: color } : {}));
   const [resigning, setResigning] = useState(false);
+  const phone = usePhoneLayout();
   const live = useStore(game, (s) => s.live);
   const viewed = useStore(game, (s) => s.viewed);
   const status = useStore(game, (s) => s.status);
@@ -260,6 +275,34 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
         <Panel
           icon={Swords}
           title={`Contra ${bot.name}`}
+          bar={
+            <>
+              {ended && <BarNotice>{ended} <span className="font-normal text-muted-foreground">{status.kind === "ended" && status.result}</span></BarNotice>}
+              <BarRow>
+                {playing && resigning ? (
+                  <>
+                    <p className="flex-1 ps-1 font-semibold">¿Rendirte?</p>
+                    <Button variant="secondary" size="lg" onClick={() => setResigning(false)}>Cancelar</Button>
+                    <Button size="lg" onClick={() => game.resign(color)}><Flag aria-hidden /> Rendirme</Button>
+                  </>
+                ) : playing ? (
+                  <>
+                    <BarIcon label="Deshacer" icon={Undo2} disabled={live.turn !== color || live.ply < 2} onClick={() => game.takeback(2)} />
+                    <BarIcon label="Rendirse" icon={Flag} onClick={() => (prefs.confirmResign ? setResigning(true) : game.resign(color))} />
+                    <BarSeparator />
+                    <BarNav onNavigate={(to) => game.navigate(to)} behind={path !== livePath} />
+                  </>
+                ) : (
+                  <>
+                    <Button size="lg" className="flex-1" onClick={onRematch}><RotateCcw aria-hidden /> Revancha</Button>
+                    <Button variant="secondary" size="lg" className="flex-1" onClick={onSetup}><BotIcon aria-hidden /> Otro bot</Button>
+                    <Button variant="secondary" size="lg" className="flex-1" onClick={() => router.push(`/analysis?pgn=${encodeURIComponent(game.pgn())}`)}><Microscope aria-hidden /> Analizar</Button>
+                  </>
+                )}
+              </BarRow>
+            </>
+          }
+          inline={playing ? undefined : <NavControls onNavigate={(to) => game.navigate(to)} />}
           footer={
             <>
               <NavControls onNavigate={(to) => game.navigate(to)} />
@@ -290,7 +333,7 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
             </>
           }
         >
-          {ended && (
+          {!phone && ended && (
             <div role="status" className="border-b border-(--border) p-4 text-center">
               <p className="text-xl font-extrabold tracking-[-0.02em]">{ended}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">{status.kind === "ended" && status.result}</p>
