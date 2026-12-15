@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Teléfono en horizontal (poca altura y sin llegar a lg): las vistas de juego usan el reparto de escritorio */
+@custom-variant land (@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023.98px));
 
 @theme inline {
     --font-sans: var(--font-text);
@@ -226,10 +228,23 @@
   --panel: 0px;
   --chrome: 132px;
   --aside: 0px;
-  --board: calc(100vw - 32px - var(--aside));
+  /* En el teléfono, de borde a borde como chess.com. 100cqw es el ancho de main (100vw contaría la barra de scroll
+     de una ventana de escritorio angosta) */
+  --board: calc(100cqw - var(--aside));
 }
 .game[data-bars="false"] { --chrome: 32px; }
-.game[data-eval="true"] { --aside: 38px; }
+/* La barra de evaluación: 22 px y 6 de hueco */
+.game[data-eval="true"] { --aside: 28px; }
+@media (max-width: 1023.98px) {
+  .game { container-type: inline-size; }
+  /* La cabecera de las vistas de juego va pegada arriba y mide 56 px: la flotante le quitaba sitio al tablero */
+  body:has(.game) .site-header { padding: 0; }
+  body:has(.game) .site-header > nav { max-width: none; border-radius: 0; box-shadow: inset 0 -1px 0 var(--border); }
+}
+/* En horizontal, tablero al alto que queda bajo la cabecera y el panel al lado (variante land en game-layout.tsx) */
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023.98px) {
+  .game { --panel: 320px; --board: min(calc(100dvh - 56px - var(--chrome)), calc(100cqw - var(--panel) - 56px - var(--aside))); }
+}
 /* --rail: el ancho de la barra lateral (components/ui/sidebar.tsx), abierta o estrecha según la dejó la persona */
 @media (min-width: 1024px) {
   .game { --rail: var(--sidebar-width); --panel: 360px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - 64px - var(--aside))); }

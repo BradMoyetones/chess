@@ -18,7 +18,7 @@ export const reveal = (i: number, at = 0.2) => ({ className: "reveal", style: { 
 /** `className`: cómo se ubica (fija en la landing, en su sitio en las demás). `path`: la página, para marcarla en el menú */
 export function SiteHeader({ className, path }: { className: string; path?: string }) {
   return (
-    <header className={`${className} px-3 pt-3 sm:px-6 sm:pt-4`}>
+    <header className={`site-header ${className} px-3 pt-3 sm:px-6 sm:pt-4`}>
       {/* Los extremos crecen por igual (flex-1) y el centro queda al centro exacto aunque logo y botones midan distinto */}
       <nav aria-label="Menú" {...reveal(0, 0.5)} className="reveal mx-auto flex h-14 max-w-6xl items-center gap-4 rounded-2xl bg-(--glass) px-2 shadow-(--glass-shadow) ring-1 ring-black/6 backdrop-blur-xl dark:ring-white/10">
         <div className="flex flex-1">
