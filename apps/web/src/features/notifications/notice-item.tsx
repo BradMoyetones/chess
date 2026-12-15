@@ -31,7 +31,7 @@ export function NoticeItem({ notice, onRead, onOpen }: { notice: ShownNotice; on
     onOpen?.();
   };
   return (
-    <li className={cn("relative flex gap-3 px-4 py-3", unread && "bg-primary/[0.06]")}>
+    <li className={cn("relative flex gap-3 px-4 py-3", unread && "bg-[#779556]/[0.07]")}>
       <UserAvatar person={notice.actor} className="size-9 text-sm" />
       <div className="min-w-0 flex-1 text-sm leading-snug">
         <Link href={noticeHref(notice)} onClick={open} className="after:absolute after:inset-0">
@@ -49,7 +49,7 @@ export function NoticeItem({ notice, onRead, onOpen }: { notice: ShownNotice; on
           )
         )}
       </div>
-      {unread && <span aria-label="Sin leer" role="img" className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />}
+      {unread && <span aria-label="Sin leer" role="img" className="mt-1.5 size-2 shrink-0 rounded-full bg-[#779556]" />}
     </li>
   );
 }

@@ -5,7 +5,7 @@ import { Bell as BellIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SidebarMenuButton } from "@/components/ui/sidebar";
+import { SidebarMenuBadge, SidebarMenuButton } from "@/components/ui/sidebar";
 import { loadNotices, readNotices } from "./actions";
 import { useInbox } from "./inbox";
 import { NoticeItem, type ShownNotice } from "./notice-item";
@@ -54,14 +54,22 @@ export function Bell({ place }: { place: "header" | "sidebar" }) {
           render={<SidebarMenuButton tooltip="Notificaciones" aria-label={label(unread)} className="relative font-semibold text-muted-foreground data-popup-open:bg-sidebar-accent" />}
         >
           <BellIcon aria-hidden />
-          <span>Notificaciones</span>
-          <Count n={unread} className="ms-auto group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:-end-1 group-data-[collapsible=icon]:-top-1" />
+          {/* «Notificaciones» no cabe junto al número en los 170 px de la barra */}
+          <span>Avisos</span>
         </PopoverTrigger>
+      )}
+      {/* En la barra el número va fuera del botón (que recorta lo que sobresale): SidebarMenuBadge abierta y, contraída
+          (shadcn esconde la insignia), un punto sobre el ícono */}
+      {place === "sidebar" && unread > 0 && (
+        <>
+          <SidebarMenuBadge aria-hidden className="rounded-full bg-[rgb(224_40_40)] font-bold text-white!">{unread > 99 ? "99+" : unread}</SidebarMenuBadge>
+          <span aria-hidden className="pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-[rgb(224_40_40)] ring-2 ring-sidebar group-data-[collapsible=icon]:block" />
+        </>
       )}
       <PopoverContent
         side={place === "header" ? "bottom" : "right"}
         align={place === "header" ? "end" : "end"}
-        sideOffset={place === "header" ? 10 : 12}
+        sideOffset={place === "header" ? 10 : 19}
         className="w-[min(380px,calc(100vw-1.5rem))] gap-0 overflow-hidden rounded-2xl p-0"
       >
         <div className="flex items-center gap-3 border-b border-(--border) px-4 py-3">

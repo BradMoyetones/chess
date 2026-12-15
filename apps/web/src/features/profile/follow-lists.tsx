@@ -42,7 +42,7 @@ export function PeopleGrid({ people, empty }: { people: readonly PersonCard[]; e
       {people.map((p) => (
         <li key={p.id}>
           <Link href={`/u/${encodeURIComponent(p.handle)}`} className="flex items-center gap-3 rounded-xl p-3 ring-1 ring-(--border) transition-colors hover:bg-foreground/[0.03]">
-            <UserAvatar person={p} className="size-10 rounded-[10px]" />
+            <UserAvatar person={p} className="size-10" />
             <span className="min-w-0 truncate font-semibold">{p.handle}</span>
             <Flag country={p.country} />
           </Link>

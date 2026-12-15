@@ -84,7 +84,7 @@ export function ProfileSection({ form }: { form: ProfileForm }) {
         <section>
           <SectionHeader title="Foto" description="La de Crater ID, mientras no subas una propia para este sitio." />
           <div className="flex flex-wrap items-center gap-5">
-            <UserAvatar person={{ handle: form.handle, image: form.image }} className="size-20 rounded-2xl text-3xl" />
+            <UserAvatar person={{ handle: form.handle, image: form.image }} className="size-20 text-3xl" />
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" disabled={pending} onClick={() => file.current?.click()}>Subir foto</Button>

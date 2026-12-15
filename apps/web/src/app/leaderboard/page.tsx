@@ -47,7 +47,7 @@ async function Board({ searchParams }: Pick<PageProps<"/leaderboard">, "searchPa
             <li key={r.userId} className="flex items-center gap-4 border-b border-(--border) px-4 py-3 last:border-0">
               <span className="w-6 text-end text-sm font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
               <Link href={`/u/${encodeURIComponent(r.handle)}`} className="flex min-w-0 flex-1 items-center gap-3 font-medium hover:underline">
-                <UserAvatar person={people.get(r.userId) ?? { handle: r.handle, image: null }} className="size-8 rounded-lg text-sm" />
+                <UserAvatar person={people.get(r.userId) ?? { handle: r.handle, image: null }} className="size-8 text-sm" />
                 <span className="truncate">{r.handle}</span>
                 <Flag country={people.get(r.userId)?.country} />
               </Link>

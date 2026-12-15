@@ -3,6 +3,7 @@
 import type { Color, Material } from "@chess-fw/core";
 import type { ReactNode } from "react";
 import { Flag } from "@/features/profile/flag";
+import { UserAvatar } from "@/features/profile/user-avatar";
 import { pieceSrc } from "@/features/themes/catalog";
 import { captured } from "./captured";
 
@@ -55,11 +56,7 @@ export function PlayerBar({ name, country, rating, avatar, color, material, piec
   );
 }
 
-/** Avatar cuadrado de 40 px con la inicial, para quien no es una persona con perfil (el rival por elegir, el análisis) */
+/** El avatar de 40 px con la inicial, para quien no es una persona con perfil (el rival por elegir, el análisis) */
 export function InitialAvatar({ name }: { name: string }) {
-  return (
-    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-primary text-base font-extrabold text-primary-foreground">
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
+  return <UserAvatar person={{ handle: name, image: null }} />;
 }
