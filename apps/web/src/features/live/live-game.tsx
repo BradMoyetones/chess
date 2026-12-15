@@ -5,10 +5,11 @@
 import type { Color, Game } from "@chess-fw/core";
 import { categoryOf, FIRST_MOVE_SECONDS } from "@chess/contracts";
 import { Clock, useStore } from "@chess-fw/react";
-import { Flag, Handshake, Hourglass, RotateCcw, Swords, Timer, X, Zap } from "lucide-react";
+import { Flag, Handshake, Hourglass, Microscope, Plus, RotateCcw, Swords, Timer, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
@@ -20,10 +21,11 @@ import { UserAvatar } from "@/features/profile/user-avatar";
 import { endText } from "@/features/board/status";
 import { ago } from "@/features/notifications/format";
 import { usePreferences } from "@/features/preferences/provider";
+import { BarIcon, BarNav, BarNotice, BarRow, BarSeparator, usePhoneLayout } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { playSound } from "@/features/sound/sounds";
-import { ChatFeed, ChatMenu, WatcherList } from "./game-chat";
+import { ChatFeed, ChatMenu, mmss, useNow, WatcherList } from "./game-chat";
 import { CATEGORY } from "./time-control-picker";
 import { useLiveGame, type LiveEvent, type LiveInfo } from "./use-live-game";
 
@@ -89,6 +91,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
   const clock = useStore(game, (s) => s.clock);
   const [resigning, setResigning] = useState(false);
   const wide = useWide();
+  const phone = usePhoneLayout();
   const [tab, setTab] = useState<"moves" | "chat" | "watchers">("moves");
   const [side, setSide] = useState<"chat" | "watchers">("chat");
   const [muted, setMuted] = useState(false);
@@ -106,6 +109,9 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
   const you = info.you;
   const playing = info.status === "playing";
   const plies = lineLength(livePath);
+  // El rival se desconectó en plena partida: la cuenta atrás de la línea «se desconectó» del registro
+  const away = you && playing && !info.online[other(you)] ? info.log.filter((l) => l.until).at(-1) : undefined;
+  const now = useNow(!!away);
   const orientation: Color = prefs.whiteOnBottom || !you ? "white" : you;
 
   // Sonidos: inicio al entrar a una partida sin jugadas; aviso de poco tiempo una vez, al bajar de 10 s
@@ -158,6 +164,58 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
   const ended = status.kind === "ended" ? endText(status, you ?? "white") : null;
   const theirOffer = info.drawOffer && info.drawOffer !== you;
   const theirRematch = info.rematchOffer && info.rematchOffer !== you;
+  const rival = info[other(you ?? "white")].name;
+  const analysis = `/analysis?pgn=${encodeURIComponent(game.pgn())}`;
+  const rematch = () => send({ type: "rematch", action: theirRematch ? "accept" : "offer" });
+
+  // La barra del teléfono (game-bar.tsx): una línea de aviso cuando hace falta y una fila según el estado
+  const notice = info.error ? (
+    <BarNotice error>{info.error}</BarNotice>
+  ) : !info.connected ? (
+    <BarNotice>Reconectando…</BarNotice>
+  ) : playing && theirOffer ? (
+    <BarNotice actions={<>
+      <Button variant="secondary" size="sm" onClick={() => send({ type: "draw", action: "decline" })}>Rechazar</Button>
+      <Button size="sm" onClick={() => send({ type: "draw", action: "accept" })}>Aceptar</Button>
+    </>}>{rival} ofrece tablas</BarNotice>
+  ) : firstLeft !== null ? (
+    <BarNotice>{live.turn === you ? `Haz tu primera jugada: quedan ${firstLeft} s` : `${info[live.turn].name} tiene ${firstLeft} s para su primera jugada`}</BarNotice>
+  ) : away?.until ? (
+    <BarNotice>{rival} se desconectó · <span className="tabular-nums">tiene {mmss(away.until - now)} para volver</span></BarNotice>
+  ) : status.kind === "ended" ? (
+    <BarNotice>{theirRematch ? `${rival} quiere la revancha` : <>{you ? ended : status.result} {you && status.result !== "*" && <span className="font-normal text-muted-foreground">{status.result}</span>}</>}</BarNotice>
+  ) : null;
+  const nav = (first?: boolean) => <BarNav onNavigate={(to) => game.navigate(to)} first={first} behind={path !== livePath} />;
+  const row = !you ? (
+    nav(true)
+  ) : playing && resigning ? (
+    <>
+      <p className="flex-1 ps-1 font-semibold">¿Rendirte?</p>
+      <Button variant="secondary" size="lg" onClick={() => setResigning(false)}>Cancelar</Button>
+      <Button size="lg" onClick={() => send({ type: "resign" })}><Flag aria-hidden /> Rendirme</Button>
+    </>
+  ) : playing ? (
+    <>
+      {plies < 2 ? (
+        <BarIcon label="Abortar" icon={X} onClick={() => send({ type: "abort" })} />
+      ) : (
+        <BarIcon label={info.drawOffer === you ? "Tablas ofrecidas" : "Ofrecer tablas"} disabled={info.drawOffer === you} onClick={() => send({ type: "draw", action: "offer" })}>
+          <span className="text-xl leading-none font-bold">½</span>
+        </BarIcon>
+      )}
+      <BarIcon label="Rendirse" icon={Flag} onClick={() => (prefs.confirmResign ? setResigning(true) : send({ type: "resign" }))} />
+      <BarSeparator />
+      {nav()}
+    </>
+  ) : (
+    <>
+      <Button size="lg" className="flex-1" disabled={info.rematchOffer === you} onClick={rematch}>
+        <RotateCcw aria-hidden /> {theirRematch ? "Aceptar" : info.rematchOffer === you ? "Ofrecida" : "Revancha"}
+      </Button>
+      <Link href="/play" aria-label="Nueva partida" className={buttonVariants({ variant: "secondary", size: "lg", className: "flex-1" })}><Plus aria-hidden /> Nueva</Link>
+      <Link href={analysis} className={buttonVariants({ variant: "secondary", size: "lg", className: "flex-1" })}><Microscope aria-hidden /> Analizar</Link>
+    </>
+  );
 
   return (
     <GameLayout
@@ -176,6 +234,8 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
         <Panel
           icon={Swords}
           title={`${tcLabel(info.timeControl)} · ${info.rated ? "Con rating" : "Amistosa"}`}
+          bar={<>{notice}<BarRow>{row}</BarRow></>}
+          inline={you && status.kind === "ended" ? <NavControls onNavigate={(to) => game.navigate(to)} /> : undefined}
           footer={
             <>
               <NavControls onNavigate={(to) => game.navigate(to)} />
@@ -200,39 +260,39 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <button type="button" className={`${btn.primary} flex-1`} disabled={info.rematchOffer === you} onClick={() => send({ type: "rematch", action: theirRematch ? "accept" : "offer" })}>
+                  <button type="button" className={`${btn.primary} flex-1`} disabled={info.rematchOffer === you} onClick={rematch}>
                     <RotateCcw className="size-4" aria-hidden /> {theirRematch ? "Aceptar revancha" : info.rematchOffer === you ? "Revancha ofrecida" : "Revancha"}
                   </button>
                   <Link href="/play" className={`${btn.ghost} flex-1`}>Nueva partida</Link>
-                  <Link href={`/analysis?pgn=${encodeURIComponent(game.pgn())}`} className={`${btn.ghost} flex-1`}>Analizar</Link>
+                  <Link href={analysis} className={`${btn.ghost} flex-1`}>Analizar</Link>
                 </div>
               )}
             </>
           }
         >
           <div className="flex h-full min-h-0 flex-col">
-          {firstLeft !== null && (
+          {!phone && firstLeft !== null && (
             <p role="status" className="border-b border-(--border) bg-primary/8 px-4 py-2.5 text-sm font-medium">
               {live.turn === you ? `Haz tu primera jugada: quedan ${firstLeft} s` : `${info[live.turn].name} tiene ${firstLeft} s para su primera jugada`}
               <span className="block text-xs font-normal text-muted-foreground">El reloj empieza cuando juegan los dos; si no, la partida se anula.</span>
             </p>
           )}
-          {!info.connected && <p role="status" className="border-b border-(--border) bg-foreground/5 px-4 py-2 text-sm text-muted-foreground">Reconectando…</p>}
-          {ended && (
+          {!phone && !info.connected && <p role="status" className="border-b border-(--border) bg-foreground/5 px-4 py-2 text-sm text-muted-foreground">Reconectando…</p>}
+          {!phone && ended && (
             <div role="status" className="border-b border-(--border) p-4 text-center">
               <p className="text-xl font-extrabold tracking-[-0.02em]">{you ? ended : `${status.kind === "ended" && status.result}`}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">{status.kind === "ended" && status.result}</p>
             </div>
           )}
-          {playing && theirOffer && (
+          {!phone && playing && theirOffer && (
             <div role="alert" className="flex items-center gap-2 border-b border-(--border) p-3">
               <p className="flex-1 text-sm font-medium">{info[other(you ?? "white")].name} ofrece tablas</p>
               <button type="button" className={btn.ghost} onClick={() => send({ type: "draw", action: "decline" })}>Rechazar</button>
               <button type="button" className={btn.primary} onClick={() => send({ type: "draw", action: "accept" })}>Aceptar</button>
             </div>
           )}
-          {!playing && theirRematch && <p role="alert" className="border-b border-(--border) p-3 text-sm font-medium">{info[other(you ?? "white")].name} quiere la revancha</p>}
-          {info.error && <p role="alert" className="border-b border-(--border) p-3 text-sm text-destructive">{info.error}</p>}
+          {!phone && !playing && theirRematch && <p role="alert" className="border-b border-(--border) p-3 text-sm font-medium">{info[other(you ?? "white")].name} quiere la revancha</p>}
+          {!phone && info.error && <p role="alert" className="border-b border-(--border) p-3 text-sm text-destructive">{info.error}</p>}
           {wide ? (
             <MoveList root={tree} livePath={livePath} path={path} onSelect={(p) => game.navigate(p)} />
           ) : (

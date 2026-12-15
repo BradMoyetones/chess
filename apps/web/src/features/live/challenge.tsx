@@ -12,6 +12,7 @@ import { InitialAvatar, PlayerBar } from "@/features/board/player-bar";
 import type { PersonCard } from "@/features/profile/people";
 import { UserAvatar } from "@/features/profile/user-avatar";
 import { usePreferences } from "@/features/preferences/provider";
+import { inBar } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { acceptChallenge, cancelChallenge, declineChallenge } from "./actions";
@@ -59,7 +60,7 @@ export function Challenge({ view, me }: { view: GameView; me: PersonCard | null 
         <Panel
           icon={Swords}
           title={invited ? "Reto directo" : "Jugar con un amigo"}
-          footer={
+          {...inBar(
             declined || (invited && !mine && !forMe) ? (
               <Link href="/play" className={btn.ghost}>Ir a Jugar</Link>
             ) : mine ? (
@@ -82,7 +83,7 @@ export function Challenge({ view, me }: { view: GameView; me: PersonCard | null 
             ) : (
               <Link href={`/login?next=/game/${view.id}`} className={btn.big}>Entrar para jugar</Link>
             )
-          }
+          )}
         >
           <div className="flex flex-col gap-3 p-4">
             {declined ? (

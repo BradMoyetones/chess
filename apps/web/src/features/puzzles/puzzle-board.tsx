@@ -7,7 +7,8 @@ import { useGame, useStore } from "@chess-fw/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Lightbulb, Puzzle as PuzzleIcon, RotateCcw } from "lucide-react";
+import { Lightbulb, Microscope, Puzzle as PuzzleIcon, RotateCcw } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ChessBoard } from "@/features/board/chess-board";
 import { missBadge } from "@/features/board/end-badges";
 import { formatSan } from "@/features/board/san";
@@ -15,6 +16,7 @@ import { NavControls } from "@/features/board/nav-controls";
 import { usePreferences } from "@/features/preferences/provider";
 import { playSound } from "@/features/sound/sounds";
 import { Note } from "@/features/settings/ui";
+import { BarRow } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { recordAttempt } from "./actions";
@@ -91,6 +93,20 @@ export function PuzzleBoard({ data, rating: initialRating, signedIn }: { data: P
         <Panel
           icon={PuzzleIcon}
           title="Puzzles"
+          bar={
+            <BarRow>
+              {mistake ? (
+                <Button variant="destructive" size="lg" className="flex-1" onClick={() => puzzle.retry()}><RotateCcw aria-hidden /> Reintentar</Button>
+              ) : solved ? (
+                <Button size="lg" className="flex-1" onClick={() => router.refresh()}>Siguiente</Button>
+              ) : (
+                <Button size="lg" className="flex-1" disabled={pending} onClick={showHint}><Lightbulb aria-hidden /> Pista</Button>
+              )}
+              {!solved && <Button variant="secondary" size="lg" className="flex-1" onClick={() => router.refresh()}>Saltar</Button>}
+              <Link href={`/analysis?fen=${encodeURIComponent(data.fen)}`} className={buttonVariants({ variant: "secondary", size: "lg", className: "flex-1" })}><Microscope aria-hidden /> Analizar</Link>
+            </BarRow>
+          }
+          inline={<NavControls onNavigate={(to) => puzzle.navigate(to)} />}
           footer={
             <>
               <NavControls onNavigate={(to) => puzzle.navigate(to)} />

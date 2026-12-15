@@ -4,10 +4,11 @@
 import { createGame, positionOf, START_FEN, type Color } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
 import { categoryOf, TIME_CONTROLS } from "@chess/contracts";
-import { Bot as BotIcon, Flag, RotateCcw, Search, Swords, Undo2, Users, Zap } from "lucide-react";
+import { Bot as BotIcon, Flag, Microscope, RotateCcw, Search, Swords, Undo2, Users, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
@@ -26,6 +27,7 @@ import type { Ongoing } from "@/features/live/ongoing";
 import { FriendList } from "@/features/social/friend-list";
 import type { FriendInfo } from "@/features/social/friends";
 import { Choice, Note, Switch } from "@/features/settings/ui";
+import { BarIcon, BarNav, BarNotice, BarRow, BarSeparator, inBar, usePhoneLayout } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { BotAvatar } from "./bot-avatar";
@@ -91,7 +93,7 @@ export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: 
         <Panel
           icon={mode === "bots" ? BotIcon : mode === "quick" ? Zap : Users}
           title={mode === "bots" ? "Jugar contra bots" : mode === "quick" ? "Partida rápida" : "Jugar con un amigo"}
-          footer={
+          {...inBar(
             pane !== "new" ? null : mode === "bots" ? (
               <button type="button" className={btn.big} onClick={() => start()}>Jugar</button>
             ) : !signedIn ? (
@@ -104,8 +106,8 @@ export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: 
               )
             ) : (
               <button type="button" className={btn.big} disabled={creating} onClick={challenge}>Crear reto</button>
-            )
-          }
+            ),
+          )}
         >
           <Tabs value={pane} onValueChange={(v: Pane) => setPane(v)} className="gap-0">
           {friends && ongoing && (
@@ -211,6 +213,7 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
   const { prefs } = usePreferences();
   const game = useGame(() => createGame(prefs.premoves ? { premove: color } : {}));
   const [resigning, setResigning] = useState(false);
+  const phone = usePhoneLayout();
   const live = useStore(game, (s) => s.live);
   const viewed = useStore(game, (s) => s.viewed);
   const status = useStore(game, (s) => s.status);
@@ -272,6 +275,34 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
         <Panel
           icon={Swords}
           title={`Contra ${bot.name}`}
+          bar={
+            <>
+              {ended && <BarNotice>{ended} <span className="font-normal text-muted-foreground">{status.kind === "ended" && status.result}</span></BarNotice>}
+              <BarRow>
+                {playing && resigning ? (
+                  <>
+                    <p className="flex-1 ps-1 font-semibold">¿Rendirte?</p>
+                    <Button variant="secondary" size="lg" onClick={() => setResigning(false)}>Cancelar</Button>
+                    <Button size="lg" onClick={() => game.resign(color)}><Flag aria-hidden /> Rendirme</Button>
+                  </>
+                ) : playing ? (
+                  <>
+                    <BarIcon label="Deshacer" icon={Undo2} disabled={live.turn !== color || live.ply < 2} onClick={() => game.takeback(2)} />
+                    <BarIcon label="Rendirse" icon={Flag} onClick={() => (prefs.confirmResign ? setResigning(true) : game.resign(color))} />
+                    <BarSeparator />
+                    <BarNav onNavigate={(to) => game.navigate(to)} behind={path !== livePath} />
+                  </>
+                ) : (
+                  <>
+                    <Button size="lg" className="flex-1" onClick={onRematch}><RotateCcw aria-hidden /> Revancha</Button>
+                    <Button variant="secondary" size="lg" className="flex-1" onClick={onSetup}><BotIcon aria-hidden /> Otro bot</Button>
+                    <Button variant="secondary" size="lg" className="flex-1" onClick={() => router.push(`/analysis?pgn=${encodeURIComponent(game.pgn())}`)}><Microscope aria-hidden /> Analizar</Button>
+                  </>
+                )}
+              </BarRow>
+            </>
+          }
+          inline={playing ? undefined : <NavControls onNavigate={(to) => game.navigate(to)} />}
           footer={
             <>
               <NavControls onNavigate={(to) => game.navigate(to)} />
@@ -302,7 +333,7 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
             </>
           }
         >
-          {ended && (
+          {!phone && ended && (
             <div role="status" className="border-b border-(--border) p-4 text-center">
               <p className="text-xl font-extrabold tracking-[-0.02em]">{ended}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">{status.kind === "ended" && status.result}</p>

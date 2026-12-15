@@ -37,7 +37,7 @@ const other = (c: Color): Color => (c === "white" ? "black" : "white");
 type Item = { readonly kind: "line"; readonly line: ChatLine } | { readonly kind: "log"; readonly at: number; readonly text: string };
 
 /** La hora, al segundo, solo mientras haga falta (una cuenta atrás en pantalla) */
-function useNow(active: boolean) {
+export function useNow(active: boolean) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return;
@@ -47,7 +47,7 @@ function useNow(active: boolean) {
   }, [active]);
   return now;
 }
-const mmss = (ms: number) => {
+export const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };

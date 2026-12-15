@@ -17,6 +17,7 @@ import { useEngine } from "@/features/engine/use-engine";
 import { usePreferences } from "@/features/preferences/provider";
 import { GameReview } from "@/features/review/game-review";
 import { Choice, Note } from "@/features/settings/ui";
+import { BarIcon, BarNav, BarRow, BarSeparator } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { EvalBar } from "./eval-bar";
@@ -118,6 +119,13 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
         <Panel
           icon={Microscope}
           title="Análisis"
+          bar={
+            <BarRow>
+              <BarNav onNavigate={navigate} first />
+              <BarSeparator />
+              <BarIcon label="Girar tablero" icon={FlipVertical2} onClick={() => setOrientation(other)} />
+            </BarRow>
+          }
           footer={
             <>
               <NavControls onNavigate={navigate} />
