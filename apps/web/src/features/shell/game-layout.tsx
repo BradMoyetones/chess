@@ -19,9 +19,9 @@ export function GameLayout({ board, top, bottom, aside, panel, outside }: {
     <main data-bars={bars} data-eval={!!aside} className="game flex flex-1 flex-col items-center gap-4 p-4 lg:h-dvh lg:flex-row lg:items-start lg:justify-center lg:gap-8 lg:overflow-hidden">
       <section aria-label="Tablero" className={`relative flex w-[calc(var(--board)+var(--aside))] shrink-0 flex-col gap-2.5 ${bars ? "" : "max-lg:pt-7"}`}>
         {/* El engranaje fuera de la esquina de arriba a la derecha, en el hueco hacia el panel (como chess.com); en móvil,
-            junto a la barra del rival o, sin barras, en su propia línea sobre el tablero */}
-        <BoardSettings className="absolute top-0 -end-7 max-lg:end-0 max-lg:-top-0.5 max-lg:z-10" />
-        {top && <div className="ms-(--aside) h-10">{top}</div>}
+            al final de la barra del rival (que le deja sitio, para no tapar el reloj) o, sin barras, en su propia línea */}
+        <BoardSettings className={`absolute top-0 -end-7 max-lg:end-0 max-lg:z-10 ${bars ? "max-lg:top-2" : "max-lg:-top-0.5"}`} />
+        {top && <div className="ms-(--aside) h-10 max-lg:pe-8">{top}</div>}
         <div className="flex gap-2">
           {aside && <div className="w-[30px] shrink-0">{aside}</div>}
           <div className={`w-(--board) ${outside ? "ps-[4.2%] pb-[4.2%]" : ""}`}>{board}</div>
