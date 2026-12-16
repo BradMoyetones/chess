@@ -13,6 +13,8 @@ export interface Badge {
   readonly label?: string
   /** White SVG markup for the badge's icon. */
   readonly icon: string
+  /** false: shown in the corner at once, without the tint (a marker while stepping through moves). Default true. */
+  readonly animate?: boolean
 }
 
 export interface BoardOptions {
@@ -344,7 +346,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
           : '')
       badgeLayer.append(node)
       badgeNodes.set(k, node)
-      const play = animate && !reduceMotion
+      const play = animate && b.animate !== false && !reduceMotion
       const ease = 'cubic-bezier(0, 0, 0.2, 1)'
       const first = { duration: play ? 300 : 0, fill: 'forwards' as const, easing: ease }
       const late = { delay: play ? 700 : 0, duration: play ? 300 : 0, fill: 'forwards' as const, easing: ease }
