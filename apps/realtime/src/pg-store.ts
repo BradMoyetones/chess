@@ -46,13 +46,14 @@ export function pgStore(): GameStore {
       };
     },
 
-    async saveMove(id, uci, clock) {
+    async saveMove(id, uci, clock, mover) {
       await db
         .update(game)
         .set({
           moves: sql`case when ${game.moves} = '' then ${uci} else ${game.moves} || ' ' || ${uci} end`,
           whiteMs: Math.round(clock.white),
           blackMs: Math.round(clock.black),
+          clocks: sql`array_append(${game.clocks}, ${Math.round(clock[mover])}::integer)`,
           lastMoveAt: new Date(),
         })
         .where(and(eq(game.id, id), eq(game.status, "playing")));

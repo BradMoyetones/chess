@@ -25,8 +25,8 @@ export type StoredChat = { readonly id: number; readonly userId: string; readonl
 
 export interface GameStore {
   load(id: string): Promise<GameRecord | null>;
-  /** Cada jugada se guarda al momento (la partida sobrevive a un reinicio) */
-  saveMove(id: string, uci: string, clock: { white: number; black: number }): Promise<void>;
+  /** Cada jugada se guarda al momento (la partida sobrevive a un reinicio), con el reloj de quien la hizo para el PGN */
+  saveMove(id: string, uci: string, clock: { white: number; black: number }, mover: "white" | "black"): Promise<void>;
   /** Guarda el resultado y, si cuenta para el rating, devuelve los cambios */
   finish(id: string, result: GameState["result"], termination: Termination): Promise<Ratings | null>;
   /** La revancha: misma gente y ritmo, colores cambiados */

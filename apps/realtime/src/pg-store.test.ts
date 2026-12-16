@@ -32,10 +32,13 @@ test("carga, guarda jugadas, cuenta el rating una sola vez y crea la revancha", 
   const loaded = await store.load(id);
   assert.deepEqual([loaded?.white.name, loaded?.white.rating, loaded?.white.provisional, loaded?.moves], ["rt_test_a", 1500, true, []]);
 
-  await store.saveMove(id, "e2e4", { white: 180_000, black: 180_000 });
-  await store.saveMove(id, "e7e5", { white: 178_400, black: 179_100 });
+  await store.saveMove(id, "e2e4", { white: 180_000, black: 180_000 }, "white");
+  await store.saveMove(id, "e7e5", { white: 178_400, black: 179_100 }, "black");
   const again = await store.load(id);
   assert.deepEqual(again?.moves, ["e2e4", "e7e5"]);
+  // El reloj de quien jugó, uno por jugada (el [%clk] del PGN)
+  const [saved] = await db.select({ clocks: game.clocks }).from(game).where(eq(game.id, id));
+  assert.deepEqual(saved?.clocks, [180_000, 179_100]);
   assert.deepEqual([again?.clock?.white, again?.clock?.black], [178_400, 179_100]);
 
   const ratings = await store.finish(id, "1-0", "resign");

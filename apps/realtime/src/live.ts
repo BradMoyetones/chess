@@ -221,7 +221,7 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
           armFirstMove();
           const after = game.getSnapshot();
           emit({ type: "move", uci: result.move.uci, san: result.move.san, clock: clockNow(), running: after.clock?.running ?? null });
-          store.saveMove(record.id, result.move.uci, clockNow()).catch(log);
+          store.saveMove(record.id, result.move.uci, clockNow(), color).catch(log);
           return;
         }
         case "resign":
