@@ -28,7 +28,15 @@ import { card } from "@/features/profile/people";
 
 export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Promise<Metadata> {
   const { handle } = await params;
-  return { title: decodeURIComponent(handle) };
+  // Se busca aquí y no solo en la página: los metadatos se resuelven antes de enviar nada, así un perfil que no existe
+  // responde 404 (y el nombre viejo, 307) en vez de 200 con la página de no encontrado
+  const profile = await getProfileByHandle(decodeURIComponent(handle));
+  if (!profile) {
+    const now = await currentHandleOf(decodeURIComponent(handle));
+    if (now) redirect(`/u/${encodeURIComponent(now)}`);
+    notFound();
+  }
+  return { title: profile.handle };
 }
 
 const joined = new Intl.DateTimeFormat("es", { month: "short", year: "numeric" });

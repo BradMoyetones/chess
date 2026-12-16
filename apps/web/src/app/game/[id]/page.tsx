@@ -10,7 +10,11 @@ import { PreferencesProvider } from "@/features/preferences/provider";
 import { card, getPerson } from "@/features/profile/people";
 import { AppShell } from "@/features/shell/app-shell";
 
-export const metadata: Metadata = { title: "Partida", robots: { index: false, follow: false } };
+// La partida se busca también aquí (getGameView está en cache): una que no existe responde 404 antes de enviar nada
+export async function generateMetadata({ params }: PageProps<"/game/[id]">): Promise<Metadata> {
+  if (!(await getGameView((await params).id))) notFound();
+  return { title: "Partida", robots: { index: false, follow: false } };
+}
 
 export default function GamePage({ params }: PageProps<"/game/[id]">) {
   return (
