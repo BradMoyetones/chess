@@ -40,6 +40,8 @@ puzzle.retry()      // deshace la equivocada
 const editor = createEditor()
 editor.put('e4', { color: 'white', role: 'q' })
 editor.setEnPassant('e3') // solo si cabe: getSnapshot().enPassantSquares dice cuáles
+
+attackers(fen, 'd5', 'white') // ['e4']: las piezas blancas que atacan d5
 editor.getSnapshot().fen
 ```
 
