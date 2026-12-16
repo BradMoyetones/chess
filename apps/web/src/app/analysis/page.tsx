@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import { pageMetadata, positionImage } from "@/features/seo/metadata";
+import { PAGES } from "@/features/seo/pages";
 import { Suspense } from "react";
 import { AnalysisBoard } from "@/features/analysis/analysis-board";
 import { getPreferences } from "@/features/preferences/get";
 import { PreferencesProvider } from "@/features/preferences/provider";
 import { AppShell } from "@/features/shell/app-shell";
 
-export const metadata: Metadata = { title: "Análisis", description: "Analiza cualquier partida o posición con Stockfish 19." };
+// La imagen para compartir lleva la posición del enlace (?fen=); con ?pgn= o sin nada, la de la página
+export async function generateMetadata({ searchParams }: PageProps<"/analysis">): Promise<Metadata> {
+  const { fen } = await searchParams;
+  return pageMetadata({ ...PAGES.analysis, image: positionImage("analysis", typeof fen === "string" ? fen : undefined) });
+}
 
 export default function AnalysisPage({ searchParams }: PageProps<"/analysis">) {
   return (

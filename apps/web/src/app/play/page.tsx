@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/features/seo/metadata";
+import { PAGES } from "@/features/seo/pages";
 import { Suspense } from "react";
 import { getUser } from "@/features/auth/session";
 import { PlayView } from "@/features/bots/play-view";
@@ -9,7 +10,7 @@ import { AppShell } from "@/features/shell/app-shell";
 import { getFriends } from "@/features/social/friends";
 import { getOngoing } from "@/features/live/ongoing";
 
-export const metadata: Metadata = { title: "Jugar", description: "Juega contra diez bots, de 250 a 3200 de rating, con Stockfish." };
+export const metadata = pageMetadata(PAGES.play);
 
 export default function PlayPage({ searchParams }: PageProps<"/play">) {
   return (

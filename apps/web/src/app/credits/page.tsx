@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/features/seo/metadata";
+import { PAGES } from "@/features/seo/pages";
 import { AppShell } from "@/features/shell/app-shell";
 import { BOARD_THEMES, PIECE_SETS, pieceSrc, SOUND_SETS } from "@/features/themes/catalog";
 
-export const metadata: Metadata = { title: "Créditos" };
+export const metadata = pageMetadata(PAGES.credits);
 
 // Las licencias de los sets (CC BY-NC-SA, GPL…) piden atribución: sale de catalog.json, sin tocar código al sumar uno.
 export default function CreditsPage() {

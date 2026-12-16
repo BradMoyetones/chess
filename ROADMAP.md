@@ -457,17 +457,17 @@ Cierre de la fase, propuesto el 2026-12-15 (sección «Cierre» del artifact). L
    - **Zona de peligro:** eliminar la cuenta de Chess, no la de Crater ID. Se pide escribir el nombre; no se puede con una partida en curso, y los retos abiertos se cancelan.
    - **Qué pasa al eliminar:** el cascade de `user` borra todo; las partidas quedan con el jugador en `null`, que se muestra como «Cuenta eliminada».
 10. **7.10 Logo y SEO** (arquitectura de Koma):
-   - **Logo:** la C de casillas (elegida por Brad). Un solo dibujo y `scripts/icons.ts` (`icon.svg` sensible al tema, apple-icon, 192/512, maskable, monocromo), más `manifest.ts`.
+   - **Logo:** el tablero de cuatro, un 2×2 girado con dos casillas encendidas (la versión 3 de la propuesta, elegida por Brad; no la «C de casillas»). Un solo dibujo y `scripts/icons.ts` (`icon.svg` sensible al tema, apple-icon, 192/512, maskable, monocromo), más `manifest.ts`.
    - **Metadatos:** `features/seo/metadata.ts` arma título, descripción propia, `canonical`, `openGraph` completo y `twitter` en cada página. La partida se titula «Bradfield vs camila_r · 1-0».
    - **Imagen para compartir:** `features/seo/og.tsx` (molde 1200×630 con Mona Sans estática y tablero), con un `opengraph-image.tsx` por ruta. El perfil (foto, bandera y ratings) y la partida (posición final, jugadores y resultado) tienen la suya; la partida sigue en `noindex`.
-   - **Posición suelta:** `app/og/position/route.tsx` dibuja `?fen` para el análisis, el editor y la pestaña Imagen.
+   - **Posición suelta:** `app/og/position/route.tsx` dibuja `?fen` para el análisis y el editor. La pestaña Imagen de Compartir sigue con su canvas de la 7.7 (el tablero solo, con el tema de quien comparte).
    - **JSON-LD:** WebSite y Organization, ProfilePage con Person, documentación.
    - **Rastreo:** `robots.ts` y `sitemap.ts`. Hay que comprobar que el `robots.txt` gestionado de Cloudflare deje pasar el nuestro.
    - **Validación:** tests de metadatos, un script que recorre el sitemap y comprueba cada `og:image` (200, png, 1200×630), y en producción Rich Results, Sharing Debugger, Post Inspector y enlaces reales.
 11. **7.11 Invitados:** plugin `anonymous`, cola y retos sin rating, traspaso de partidas al registrarse.
 12. **7.12 Cierre:** RD por inactividad (Glicko-2) · revisión a 360, 768 y 1440 en claro y oscuro, incluidas las páginas con sesión · prueba real con dos cuentas y un invitado · cada enlace compartido probado en WhatsApp, X y Discord · changeset y novedades.
 
-Decidido con Brad (2026-12-15, sección «Decidido» del artifact): logo la C de casillas; la cuenta se elimina al momento (sin días de gracia); el nombre de una cuenta eliminada queda libre; aperturas con la lista CC0 de Lichess (eco.json se descartó: mezcla fuentes y nombres interpolados, licencia de origen poco clara); la revisión de partida entra como 7.8.
+Decidido con Brad (2026-12-15, sección «Decidido» del artifact): logo el tablero de cuatro (versión 3); la cuenta se elimina al momento (sin días de gracia); el nombre de una cuenta eliminada queda libre; aperturas con la lista CC0 de Lichess (eco.json se descartó: mezcla fuentes y nombres interpolados, licencia de origen poco clara); la revisión de partida entra como 7.8.
 
 ### Más adelante (fuera de este roadmap)
 - **Benchmarks del framework** (Brad, 2026-12-12): medir cuánto aguanta, con jugadas/s, análisis de posiciones/s, PGN grandes (parse y write), árboles con miles de variantes, memoria de las cachés y renders por jugada en React. Después, reescribir la lógica donde haga falta. El candidato principal es `rules.ts`: hoy crea una instancia de chess.js por cada posición, así que la salida es un generador de jugadas propio, verificado con el mismo perft.
