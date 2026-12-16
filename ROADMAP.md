@@ -440,22 +440,34 @@ Cierre de la fase, propuesto el 2026-12-15 (sección «Cierre» del artifact). L
    - **Descarga:** `/game/[id]/pgn` (`application/x-chess-pgn`, `?clocks=0`).
    - **Botón Compartir** en partida terminada, análisis y bots, con pestañas Enlace, PGN, Imagen y FEN; en el teléfono abre la hoja de compartir del sistema. Las partidas contra bots arman su PGN en el navegador.
    - **Exportar desde el perfil:** todas las partidas con los filtros puestos (`/u/[handle]/games.pgn`, por partes). El GIF queda para después.
-8. **7.8 Tus datos y tu cuenta:**
+8. **7.8 Revisión de partida** (pedida por Brad el 2026-12-15): cada jugada con su categoría, como chess.com.
+   - **Categorías:** Teoría, Forzada, Mejor, Excelente, Buena, Imprecisión, Error, Error grave, Genial, Brillante y Oportunidad perdida.
+   - **Cortes:** los que publica chess.com sobre la pérdida de % de victoria frente a la mejor jugada: 2, 5, 10 y 20 puntos. Error grave pasa de 15 (Lichess) a 20.
+   - **Genial:** fue la mejor y la segunda línea pierde 10 puntos o más. No cuenta si ya ganabas de sobra, si quedas perdiendo, si salías de un jaque o si tomas una pieza suelta.
+   - **Brillante:** Mejor o Excelente que deja a merced una pieza que no es peón, sin quedar peor y sin ganar ya de sobra. Coronar no cuenta.
+   - **Oportunidad perdida:** el rival falló, la mejor respuesta dejaba ganando (70 % o más) y la jugada lo devuelve (10 puntos o más).
+   - **Teoría:** la posición está en la lista de aperturas de la 7.7.
+   - **Motor:** MultiPV 2 a profundidad 14 (meta: menos de 40 s para 40 jugadas; si no, 12).
+   - **core:** `attackers(fen, square, color)` sobre chess.js.
+   - **Código:** clasificación propia en `features/review/classify.ts`, con tests de casos conocidos. WintrChess (GPL-3) y chess.com (cerrado) solo como referencia de reglas.
+   - **Explicación:** por plantillas (mejor jugada, línea, amenaza), con íconos propios en la casilla y en la lista.
+   - **Fuera:** «Tricky» y guardar la revisión en la base.
+9. **7.9 Tus datos y tu cuenta:**
    - **Pestaña Cuenta en Ajustes** con dos descargas: `/me/export/games.pgn` y `/me/export/data.json` (perfil, nombres anteriores, foto, ajustes, ratings, puzzles, amigos, bloqueos, avisos, mensajes propios y reportes hechos).
    - **Zona de peligro:** eliminar la cuenta de Chess, no la de Crater ID. Se pide escribir el nombre; no se puede con una partida en curso, y los retos abiertos se cancelan.
    - **Qué pasa al eliminar:** el cascade de `user` borra todo; las partidas quedan con el jugador en `null`, que se muestra como «Cuenta eliminada».
-9. **7.9 Logo y SEO** (arquitectura de Koma):
-   - **Logo:** un solo dibujo y `scripts/icons.ts` (`icon.svg` sensible al tema, apple-icon, 192/512, maskable, monocromo), más `manifest.ts`.
+10. **7.10 Logo y SEO** (arquitectura de Koma):
+   - **Logo:** la C de casillas (elegida por Brad). Un solo dibujo y `scripts/icons.ts` (`icon.svg` sensible al tema, apple-icon, 192/512, maskable, monocromo), más `manifest.ts`.
    - **Metadatos:** `features/seo/metadata.ts` arma título, descripción propia, `canonical`, `openGraph` completo y `twitter` en cada página. La partida se titula «Bradfield vs camila_r · 1-0».
    - **Imagen para compartir:** `features/seo/og.tsx` (molde 1200×630 con Mona Sans estática y tablero), con un `opengraph-image.tsx` por ruta. El perfil (foto, bandera y ratings) y la partida (posición final, jugadores y resultado) tienen la suya; la partida sigue en `noindex`.
    - **Posición suelta:** `app/og/position/route.tsx` dibuja `?fen` para el análisis, el editor y la pestaña Imagen.
    - **JSON-LD:** WebSite y Organization, ProfilePage con Person, documentación.
    - **Rastreo:** `robots.ts` y `sitemap.ts`. Hay que comprobar que el `robots.txt` gestionado de Cloudflare deje pasar el nuestro.
    - **Validación:** tests de metadatos, un script que recorre el sitemap y comprueba cada `og:image` (200, png, 1200×630), y en producción Rich Results, Sharing Debugger, Post Inspector y enlaces reales.
-10. **7.10 Invitados:** plugin `anonymous`, cola y retos sin rating, traspaso de partidas al registrarse.
-11. **7.11 Cierre:** RD por inactividad (Glicko-2) · revisión a 360, 768 y 1440 en claro y oscuro, incluidas las páginas con sesión · prueba real con dos cuentas y un invitado · cada enlace compartido probado en WhatsApp, X y Discord · changeset y novedades.
+11. **7.11 Invitados:** plugin `anonymous`, cola y retos sin rating, traspaso de partidas al registrarse.
+12. **7.12 Cierre:** RD por inactividad (Glicko-2) · revisión a 360, 768 y 1440 en claro y oscuro, incluidas las páginas con sesión · prueba real con dos cuentas y un invitado · cada enlace compartido probado en WhatsApp, X y Discord · changeset y novedades.
 
-Por decidir con Brad (sección «Decidir» del artifact): cuál de los tres logos (se recomienda la torre), eliminar al momento o con días de gracia (se recomienda al momento), si el nombre de una cuenta eliminada queda libre (se recomienda libre) y si se suma la lista de aperturas (se recomienda sí).
+Decidido con Brad (2026-12-15, sección «Decidido» del artifact): logo la C de casillas; la cuenta se elimina al momento (sin días de gracia); el nombre de una cuenta eliminada queda libre; aperturas con la lista CC0 de Lichess (eco.json se descartó: mezcla fuentes y nombres interpolados, licencia de origen poco clara); la revisión de partida entra como 7.8.
 
 ### Más adelante (fuera de este roadmap)
 - **Benchmarks del framework** (Brad, 2026-12-12): medir cuánto aguanta, con jugadas/s, análisis de posiciones/s, PGN grandes (parse y write), árboles con miles de variantes, memoria de las cachés y renders por jugada en React. Después, reescribir la lógica donde haga falta. El candidato principal es `rules.ts`: hoy crea una instancia de chess.js por cada posición, así que la salida es un generador de jugadas propio, verificado con el mismo perft.
