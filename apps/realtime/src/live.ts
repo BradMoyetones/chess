@@ -94,6 +94,10 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
     return { white: remaining(c, "white", now()), black: remaining(c, "black", now()) };
   };
 
+  // La última jugada guardándose: el final la espera, porque saveMove solo vale con la partida en juego y, sin esperar,
+  // el cierre ganaba la carrera y el mate no quedaba en la base
+  let saving: Promise<unknown> = Promise.resolve();
+
   // Todo final pasa por aquí (mate, ahogado, tiempo, abandono, tablas…): el core lo decide y lo avisa una sola vez
   game.on("end", (end: Ended) => {
     drawOffer = null;
@@ -102,6 +106,7 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
     // Tras el evento de la jugada que lo causó, que el core emite justo antes
     queueMicrotask(async () => {
       try {
+        await saving;
         ratings = await store.finish(record.id, end.result, termination);
       } catch (error) {
         log(error);
@@ -221,7 +226,7 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
           armFirstMove();
           const after = game.getSnapshot();
           emit({ type: "move", uci: result.move.uci, san: result.move.san, clock: clockNow(), running: after.clock?.running ?? null });
-          store.saveMove(record.id, result.move.uci, clockNow(), color).catch(log);
+          saving = store.saveMove(record.id, result.move.uci, clockNow(), color).catch(log);
           return;
         }
         case "resign":

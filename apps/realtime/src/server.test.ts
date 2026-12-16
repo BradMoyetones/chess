@@ -325,3 +325,26 @@ test("chat: solo los jugadores lo ven, vuelve al reconectar, tiene límite de ri
   await w2.until((m) => m.type === "error" && m.code === "chat-closed");
   w2.close();
 });
+
+test("la jugada que termina la partida se guarda antes de cerrarla", async () => {
+  // Como Postgres: guardar tarda y solo vale mientras la partida sigue en juego (saveMove ... where status = 'playing')
+  const base = memoryStore([record("LastMv00")]);
+  let finished = false;
+  const slow = { ...base, saveMove: async (...a: Parameters<typeof base.saveMove>) => { await new Promise((r) => setTimeout(r, 30)); if (!finished) await base.saveMove(...a); }, finish: async (...a: Parameters<typeof base.finish>) => { finished = true; return base.finish(...a); } };
+  const srv = createRealtimeServer({ port: 0, secret: SECRET, store: slow, offlineGraceMs: 50 });
+  try {
+    const open = (u: typeof ana) => new WebSocket(`ws://localhost:${srv.port()}/?ticket=${encodeURIComponent(signTicket({ sub: u.id, name: u.name }, SECRET))}`);
+    const w = open(ana), b = open(bea);
+    const ended = new Promise<void>((r) => w.on("message", (d) => parseServer(String(d))?.type === "end" && r()));
+    await Promise.all([w, b].map((s) => new Promise((r) => s.once("open", r))));
+    for (const s of [w, b]) s.send(JSON.stringify({ type: "hello", game: "LastMv00" }));
+    await new Promise((r) => setTimeout(r, 50));
+    const moves = [[w, "f2f3"], [b, "e7e5"], [w, "g2g4"], [b, "d8h4"]] as const;
+    for (const [i, [s, uci]] of moves.entries()) (s.send(JSON.stringify({ type: "move", uci, ply: i })), await new Promise((r) => setTimeout(r, 60)));
+    await ended;
+    assert.deepEqual((await base.load("LastMv00"))?.moves, ["f2f3", "e7e5", "g2g4", "d8h4"]);
+    w.close(), b.close();
+  } finally {
+    srv.close();
+  }
+});
