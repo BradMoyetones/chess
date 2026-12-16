@@ -4,12 +4,13 @@
 import { createGame, positionOf, START_FEN, type Color } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
 import { categoryOf, TIME_CONTROLS } from "@chess/contracts";
-import { Bot as BotIcon, Flag, Microscope, RotateCcw, Search, Swords, Undo2, Users, Zap } from "lucide-react";
+import { Bot as BotIcon, Flag, Microscope, RotateCcw, Search, Share2, Swords, Undo2, Users, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { site } from "@/config/site";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
@@ -23,6 +24,9 @@ import { createChallenge } from "@/features/live/actions";
 import { CATEGORY, TimeControlPicker } from "@/features/live/time-control-picker";
 import { usePool } from "@/features/live/use-pool";
 import { OngoingList } from "@/features/live/ongoing-list";
+import { pgnOf } from "@/features/live/pgn";
+import { loadOpenings } from "@/features/openings/opening";
+import { useShare, type ShareSource } from "@/features/share/share-dialog";
 import type { Ongoing } from "@/features/live/ongoing";
 import { FriendList } from "@/features/social/friend-list";
 import type { FriendInfo } from "@/features/social/friends";
@@ -264,8 +268,32 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
   const orientation: Color = prefs.whiteOnBottom ? "white" : color;
   const botBar = <PlayerBar name={bot.name} rating={bot.rating} avatar={<BotAvatar name={bot.name} />} color={theirs} material={viewed.material} pieceSet={prefs.pieceSet} detail={playing && live.turn === theirs ? "Pensando…" : undefined} />;
   const meBar = <PlayerBar name={me} avatar={<InitialAvatar name={me} />} color={color} material={viewed.material} pieceSet={prefs.pieceSet} active={playing && live.turn === color} />;
+  // Compartir: sin página propia, el PGN se arma aquí (sin relojes: contra un bot no hay reloj)
+  const [startedAt] = useState(() => new Date());
+  const source = useMemo<ShareSource>(() => ({
+    title: "Compartir partida",
+    link: null,
+    pgn: async () =>
+      pgnOf(tree, {
+        event: `Contra ${bot.name}`,
+        site: site.url,
+        startedAt,
+        white: color === "white" ? me : bot.name,
+        black: color === "white" ? bot.name : me,
+        result: status.kind === "ended" ? status.result : "*",
+        termination: status.kind === "ended" ? status.termination : null,
+      }, await loadOpenings()),
+    clocks: false,
+    fen: viewed.fen,
+    pieces: viewed.pieces,
+    lastMove: viewed.lastMove,
+    orientation,
+    name: "chess_bot",
+  }), [tree, status, viewed, orientation, bot.name, color, me, startedAt]);
+  const { share, dialog: shareDialog } = useShare(source);
 
   return (
+    <>
     <GameLayout
       outside={prefs.coordinates === "outside"}
       top={orientation === color ? botBar : meBar}
@@ -295,8 +323,9 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
                 ) : (
                   <>
                     <Button size="lg" className="flex-1" onClick={onRematch}><RotateCcw aria-hidden /> Revancha</Button>
-                    <Button variant="secondary" size="lg" className="flex-1" onClick={onSetup}><BotIcon aria-hidden /> Otro bot</Button>
                     <Button variant="secondary" size="lg" className="flex-1" onClick={() => router.push(`/analysis?pgn=${encodeURIComponent(game.pgn())}`)}><Microscope aria-hidden /> Analizar</Button>
+                    <BarIcon label="Compartir" icon={Share2} className="flex-none" onClick={share} />
+                    <BarIcon label="Otro bot" icon={BotIcon} className="flex-none" onClick={onSetup} />
                   </>
                 )}
               </BarRow>
@@ -326,8 +355,9 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
               ) : (
                 <div className="flex gap-2">
                   <button type="button" className={`${btn.primary} flex-1`} onClick={onRematch}><RotateCcw className="size-4" aria-hidden /> Revancha</button>
-                  <button type="button" className={`${btn.ghost} flex-1`} onClick={onSetup}>Otro bot</button>
                   <button type="button" className={`${btn.ghost} flex-1`} onClick={() => router.push(`/analysis?pgn=${encodeURIComponent(game.pgn())}`)}>Analizar</button>
+                  <button type="button" className={`${btn.ghost} flex-1`} onClick={share}>Compartir</button>
+                  <button type="button" aria-label="Otro bot" title="Otro bot" className={`${btn.ghost} w-10 px-0`} onClick={onSetup}><BotIcon className="size-4" aria-hidden /></button>
                 </div>
               )}
             </>
@@ -343,5 +373,7 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
         </Panel>
       }
     />
+    {shareDialog}
+    </>
   );
 }

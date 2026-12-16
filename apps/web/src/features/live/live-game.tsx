@@ -5,12 +5,13 @@
 import type { Color, Game } from "@chess-fw/core";
 import { categoryOf, FIRST_MOVE_SECONDS } from "@chess/contracts";
 import { Clock, useStore } from "@chess-fw/react";
-import { Flag, Handshake, Hourglass, Microscope, Plus, RotateCcw, Swords, Timer, X, Zap } from "lucide-react";
+import { Flag, Handshake, Hourglass, Microscope, Plus, RotateCcw, Share2, Swords, Timer, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { site } from "@/config/site";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
@@ -23,6 +24,7 @@ import { ago } from "@/features/notifications/format";
 import { usePreferences } from "@/features/preferences/provider";
 import { BarIcon, BarNav, BarNotice, BarRow, BarSeparator, usePhoneLayout } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
+import { useShare, type ShareSource } from "@/features/share/share-dialog";
 import { btn, Panel } from "@/features/shell/panel";
 import { playSound } from "@/features/sound/sounds";
 import { ChatFeed, ChatMenu, mmss, useNow, WatcherList } from "./game-chat";
@@ -167,6 +169,20 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
   const rival = info[other(you ?? "white")].name;
   const analysis = `/analysis?pgn=${encodeURIComponent(game.pgn())}`;
   const rematch = () => send({ type: "rematch", action: theirRematch ? "accept" : "offer" });
+  // Compartir, con la partida terminada: el PGN lo arma el servidor (/game/[id]/pgn), con relojes y apertura
+  const source = useMemo<ShareSource>(() => ({
+    title: "Compartir partida",
+    link: new URL(`/game/${info.id}`, site.url).href,
+    pgn: (clocks) => fetch(`/game/${info.id}/pgn${clocks ? "" : "?clocks=0"}`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))),
+    clocks: true,
+    fen: viewed.fen,
+    pieces: viewed.pieces,
+    lastMove: viewed.lastMove,
+    orientation,
+    name: `chess_${info.id}`,
+  }), [info.id, viewed, orientation]);
+  const { share, dialog: shareDialog } = useShare(source);
+  const shareIcon = <BarIcon label="Compartir" icon={Share2} className="flex-none" onClick={share} />;
 
   // La barra del teléfono (game-bar.tsx): una línea de aviso cuando hace falta y una fila según el estado
   const notice = info.error ? (
@@ -187,7 +203,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
   ) : null;
   const nav = (first?: boolean) => <BarNav onNavigate={(to) => game.navigate(to)} first={first} behind={path !== livePath} />;
   const row = !you ? (
-    nav(true)
+    <>{nav(true)}{status.kind === "ended" && <><BarSeparator />{shareIcon}</>}</>
   ) : playing && resigning ? (
     <>
       <p className="flex-1 ps-1 font-semibold">¿Rendirte?</p>
@@ -212,12 +228,14 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
       <Button size="lg" className="flex-1" disabled={info.rematchOffer === you} onClick={rematch}>
         <RotateCcw aria-hidden /> {theirRematch ? "Aceptar" : info.rematchOffer === you ? "Ofrecida" : "Revancha"}
       </Button>
-      <Link href="/play" aria-label="Nueva partida" className={buttonVariants({ variant: "secondary", size: "lg", className: "flex-1" })}><Plus aria-hidden /> Nueva</Link>
       <Link href={analysis} className={buttonVariants({ variant: "secondary", size: "lg", className: "flex-1" })}><Microscope aria-hidden /> Analizar</Link>
+      {shareIcon}
+      <Link href="/play" aria-label="Nueva partida" title="Nueva partida" className={buttonVariants({ variant: "secondary", size: "icon-lg" })}><Plus className="size-5" aria-hidden /></Link>
     </>
   );
 
   return (
+    <>
     <GameLayout
       outside={prefs.coordinates === "outside"}
       top={bar(other(orientation))}
@@ -239,7 +257,9 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
           footer={
             <>
               <NavControls onNavigate={(to) => game.navigate(to)} />
-              {!you ? null : playing && resigning ? (
+              {!you ? (
+                status.kind === "ended" && <button type="button" className={btn.ghost} onClick={share}><Share2 className="size-4" aria-hidden /> Compartir</button>
+              ) : playing && resigning ? (
                 <div role="group" aria-label="¿Rendirte?" className="flex items-center gap-2">
                   <p className="flex-1 text-sm font-medium">¿Rendirte?</p>
                   <button type="button" className={btn.ghost} onClick={() => setResigning(false)}>Cancelar</button>
@@ -263,8 +283,9 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
                   <button type="button" className={`${btn.primary} flex-1`} disabled={info.rematchOffer === you} onClick={rematch}>
                     <RotateCcw className="size-4" aria-hidden /> {theirRematch ? "Aceptar revancha" : info.rematchOffer === you ? "Revancha ofrecida" : "Revancha"}
                   </button>
-                  <Link href="/play" className={`${btn.ghost} flex-1`}>Nueva partida</Link>
                   <Link href={analysis} className={`${btn.ghost} flex-1`}>Analizar</Link>
+                  <button type="button" className={`${btn.ghost} flex-1`} onClick={share}>Compartir</button>
+                  <Link href="/play" aria-label="Nueva partida" title="Nueva partida" className={`${btn.ghost} w-10 px-0`}><Plus className="size-4" aria-hidden /></Link>
                 </div>
               )}
             </>
@@ -350,6 +371,8 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
         ) : undefined
       }
     />
+    {shareDialog}
+    </>
   );
 }
 

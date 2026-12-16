@@ -1,12 +1,13 @@
 "use client";
 // Análisis: tablero libre con árbol de variantes, Stockfish en la posición que se ve (3 líneas, profundidad 20) con
 // barra de evaluación y flechas, e importar/exportar PGN o FEN. ← → recorren las jugadas.
-import { createAnalysis, sanLine, type Color, type Shape } from "@chess-fw/core";
+import { createAnalysis, lineTo, mainlinePath, sanLine, writePgn, type Color, type Shape } from "@chess-fw/core";
 import type { Line } from "@chess-fw/engine";
 import { useGame, useStore } from "@chess-fw/react";
-import { FlipVertical2, Microscope } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { FlipVertical2, Microscope, Share2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
+import { site } from "@/config/site";
 import { ChessBoard } from "@/features/board/chess-board";
 import { MoveTree } from "@/features/board/move-tree";
 import { NavControls } from "@/features/board/nav-controls";
@@ -14,8 +15,11 @@ import { InitialAvatar, PlayerBar } from "@/features/board/player-bar";
 import { endBadges } from "@/features/board/end-badges";
 import { formatSan } from "@/features/board/san";
 import { useEngine } from "@/features/engine/use-engine";
+import { withoutClocks } from "@/features/live/pgn";
+import { loadOpenings, openingOf, type OpeningTable } from "@/features/openings/opening";
 import { usePreferences } from "@/features/preferences/provider";
 import { GameReview } from "@/features/review/game-review";
+import { useShare, type ShareSource } from "@/features/share/share-dialog";
 import { Choice, Note } from "@/features/settings/ui";
 import { BarIcon, BarNav, BarRow, BarSeparator } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
@@ -85,6 +89,24 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
     };
   }, [engine, viewed.fen, viewed.end, engineTime, multiPv, reviewing]);
 
+  // La apertura de la línea hasta la posición que se ve (la lista de Lichess, en su propio trozo)
+  const [openings, setOpenings] = useState<OpeningTable | null>(null);
+  useEffect(() => void loadOpenings().then(setOpenings, () => {}), []);
+  const opening = openings && openingOf(openings, lineTo(tree, path).map((n) => n.fen));
+
+  const source = useMemo<ShareSource>(() => ({
+    title: "Compartir análisis",
+    link: new URL(`/analysis?pgn=${encodeURIComponent(writePgn(tree, headers))}`, site.url).href,
+    pgn: async (clocks) => writePgn(clocks ? tree : withoutClocks(tree), headers),
+    clocks: lineTo(tree, mainlinePath(tree)).some((n) => n.clock !== undefined),
+    fen: viewed.fen,
+    pieces: viewed.pieces,
+    lastMove: viewed.lastMove,
+    orientation,
+    name: "chess_analisis",
+  }), [tree, headers, viewed, orientation]);
+  const { share, dialog: shareDialog } = useShare(source);
+
   const navigate = useCallback((to: Parameters<typeof analysis.navigate>[0]) => analysis.navigate(to), [analysis]);
   const shapes: Shape[] = lines.flatMap((l, i) => (l.pv[0] ? [{ orig: l.pv[0].slice(0, 2), dest: l.pv[0].slice(2, 4), brush: i === 0 ? "G" : "B" }] : []));
   const best = lines[0];
@@ -109,6 +131,7 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
   const other: Color = orientation === "white" ? "black" : "white";
 
   return (
+    <>
     <GameLayout
       outside={prefs.coordinates === "outside"}
       aside={<EvalBar value={best?.eval ?? null} flipped={orientation === "black"} />}
@@ -124,14 +147,20 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
               <BarNav onNavigate={navigate} first />
               <BarSeparator />
               <BarIcon label="Girar tablero" icon={FlipVertical2} onClick={() => setOrientation(other)} />
+              <BarIcon label="Compartir" icon={Share2} onClick={share} />
             </BarRow>
           }
           footer={
             <>
               <NavControls onNavigate={navigate} />
-              <button type="button" className={btn.ghost} onClick={() => setOrientation(other)}>
-                <FlipVertical2 className="size-4" aria-hidden /> Girar tablero
-              </button>
+              <div className="flex gap-2">
+                <button type="button" className={`${btn.ghost} flex-1`} onClick={() => setOrientation(other)}>
+                  <FlipVertical2 className="size-4" aria-hidden /> Girar tablero
+                </button>
+                <button type="button" className={`${btn.ghost} flex-1`} onClick={share}>
+                  <Share2 className="size-4" aria-hidden /> Compartir
+                </button>
+              </div>
             </>
           }
         >
@@ -150,6 +179,12 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
             </ol>
           </section>
           <section className={section} aria-label="Jugadas">
+            {opening && (
+              <p className="mb-2 text-sm font-medium">
+                <span className="me-1.5 font-mono text-muted-foreground">{opening.eco}</span>
+                {opening.name}
+              </p>
+            )}
             <MoveTree root={tree} path={path} onSelect={(p) => analysis.navigate(p)} />
           </section>
           <section className={section} aria-label="Revisión">
@@ -167,5 +202,7 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
         </Panel>
       }
     />
+    {shareDialog}
+    </>
   );
 }
