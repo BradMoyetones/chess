@@ -65,6 +65,12 @@ export type GameRow = {
   endedAt: Date | null;
 };
 
+/** Cuántas partidas terminadas tiene u (lo que baja /me/export/games.pgn) */
+export async function countGames(u: string) {
+  const [row] = await db.select({ n: count() }).from(game).where(finished(u));
+  return Number(row?.n ?? 0);
+}
+
 /** Una página del historial, lo más reciente primero, y cuántas partidas cumplen el filtro */
 export async function getHistory(u: string, f: GameFilter, page: number, size = PAGE_SIZE) {
   const [rows, [total]] = await Promise.all([

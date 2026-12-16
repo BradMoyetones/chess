@@ -10,19 +10,22 @@ export function pgStore(): GameStore {
   return {
     async load(id) {
       const [g] = await db.select().from(game).where(eq(game.id, id));
-      if (!g || g.status === "open" || !g.whiteId || !g.blackId) return null;
-      const ids = [g.whiteId, g.blackId];
+      const ended = g?.status === "ended";
+      // Un asiento vacío solo puede quedar en una terminada: era de una cuenta que se eliminó (7.9)
+      if (!g || g.status === "open" || (!ended && (!g.whiteId || !g.blackId))) return null;
+      const ids = [g.whiteId, g.blackId].filter((x): x is string => !!x);
       const category = categoryOf({ base: g.base, increment: g.increment });
       const [profiles, ratings] = await Promise.all([
         db.select({ userId: userProfile.userId, handle: userProfile.handle }).from(userProfile).where(inArray(userProfile.userId, ids)),
         db.select().from(rating).where(and(inArray(rating.userId, ids), eq(rating.category, category))),
       ]);
-      const player = (userId: string, before: number | null): Player => {
+      const player = (userId: string | null, before: number | null): Player => {
+        // id vacío: no coincide con nadie, así nadie juega por ese asiento ni recibe su revancha
+        if (!userId) return { id: "", name: "Cuenta eliminada", rating: before, provisional: false };
         const r: Glicko = ratings.find((x) => x.userId === userId) ?? NEW_PLAYER;
         // Una partida terminada muestra el rating con el que se jugó
         return { id: userId, name: profiles.find((p) => p.userId === userId)?.handle ?? "—", rating: before ?? Math.round(r.rating), provisional: isProvisional(r) };
       };
-      const ended = g.status === "ended";
       return {
         id,
         white: player(g.whiteId, ended ? g.whiteRating : null),

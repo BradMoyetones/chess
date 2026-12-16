@@ -5,10 +5,16 @@
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import type * as React from "react";
+import { useEffect } from "react";
 import { toast, Toaster as Sonner, type ToasterProps } from "sonner";
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
+  // El aviso que dejó una acción antes de recargar la página entera (toastAfterReload)
+  useEffect(() => {
+    const text = sessionStorage.getItem(AFTER_RELOAD);
+    if (text) (sessionStorage.removeItem(AFTER_RELOAD), toast.success(text));
+  }, []);
 
   return (
     <Sonner
@@ -41,5 +47,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
   );
 };
 
+const AFTER_RELOAD = "toast-after-reload";
+/** Un aviso de éxito que sobrevive a una recarga entera (salir, eliminar la cuenta) */
+const toastAfterReload = (text: string) => sessionStorage.setItem(AFTER_RELOAD, text);
+
 // toast sale de aquí: las apps no dependen de sonner
-export { toast, Toaster };
+export { toast, toastAfterReload, Toaster };

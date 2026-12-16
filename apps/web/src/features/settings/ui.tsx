@@ -3,10 +3,10 @@
 import type { ReactNode } from "react";
 import { cn } from "cn";
 
-export function SectionHeader({ title, description }: { title: string; description: string }) {
+export function SectionHeader({ title, description, tone }: { title: string; description: string; tone?: "danger" }) {
   return (
     <header className="mb-6">
-      <h2 className="text-xl font-semibold tracking-[-0.01em]">{title}</h2>
+      <h2 className={cn("text-xl font-semibold tracking-[-0.01em]", tone === "danger" && "text-destructive")}>{title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
     </header>
   );

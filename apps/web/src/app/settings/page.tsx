@@ -6,7 +6,9 @@ import { requireUser } from "@/features/auth/session";
 import { getPreferences } from "@/features/preferences/get";
 import { PreferencesProvider } from "@/features/preferences/provider";
 import { getPerson } from "@/features/profile/people";
+import { countGames } from "@/features/profile/history";
 import { getProfile } from "@/features/profile/profiles";
+import { AccountSection } from "@/features/settings/account-section";
 import { PreferencesSection } from "@/features/settings/preferences-section";
 import { PrivacySection } from "@/features/settings/privacy-section";
 import { ProfileSection } from "@/features/settings/profile-section";
@@ -33,7 +35,7 @@ const accountUrl = process.env.CRATER_ID_ISSUER ? new URL(process.env.CRATER_ID_
 
 async function Settings({ searchParams }: Pick<PageProps<"/settings">, "searchParams">) {
   const user = await requireUser("/settings");
-  const [profile, person, blocked, prefs, { tab }] = await Promise.all([getProfile(user.id), getPerson(user.id), getBlocked(user.id), getPreferences(), searchParams]);
+  const [profile, person, blocked, prefs, games, { tab }] = await Promise.all([getProfile(user.id), getPerson(user.id), getBlocked(user.id), getPreferences(), countGames(user.id), searchParams]);
   if (!profile || !person) redirect("/signup");
   return (
     <PreferencesProvider initial={prefs}>
@@ -64,6 +66,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/settings">, "searchPa
           { value: "analysis", label: "Análisis", content: <PreferencesSection tab="analysis" /> },
           { value: "privacy", label: "Privacidad", content: <PrivacySection name={user.name} showName={profile.showName} blocked={blocked} /> },
           { value: "notifications", label: "Notificaciones", content: <PreferencesSection tab="notifications" /> },
+          { value: "account", label: "Cuenta", content: <AccountSection handle={profile.handle} games={games} /> },
         ]}
       />
     </PreferencesProvider>

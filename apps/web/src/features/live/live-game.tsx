@@ -167,6 +167,8 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
   const theirOffer = info.drawOffer && info.drawOffer !== you;
   const theirRematch = info.rematchOffer && info.rematchOffer !== you;
   const rival = info[other(you ?? "white")].name;
+  // La cuenta del rival se eliminó (7.9): no hay a quién ofrecer la revancha
+  const gone = !info[other(you ?? "white")].id;
   const analysis = `/analysis?pgn=${encodeURIComponent(game.pgn())}`;
   const rematch = () => send({ type: "rematch", action: theirRematch ? "accept" : "offer" });
   // Compartir, con la partida terminada: el PGN lo arma el servidor (/game/[id]/pgn), con relojes y apertura
@@ -225,7 +227,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
     </>
   ) : (
     <>
-      <Button size="lg" className="flex-1" disabled={info.rematchOffer === you} onClick={rematch}>
+      <Button size="lg" className="flex-1" disabled={gone || info.rematchOffer === you} onClick={rematch}>
         <RotateCcw aria-hidden /> {theirRematch ? "Aceptar" : info.rematchOffer === you ? "Ofrecida" : "Revancha"}
       </Button>
       <Link href={analysis} className={buttonVariants({ variant: "secondary", size: "lg", className: "flex-1" })}><Microscope aria-hidden /> Analizar</Link>
@@ -280,7 +282,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <button type="button" className={`${btn.primary} flex-1`} disabled={info.rematchOffer === you} onClick={rematch}>
+                  <button type="button" className={`${btn.primary} flex-1`} disabled={gone || info.rematchOffer === you} onClick={rematch}>
                     <RotateCcw className="size-4" aria-hidden /> {theirRematch ? "Aceptar revancha" : info.rematchOffer === you ? "Revancha ofrecida" : "Revancha"}
                   </button>
                   <Link href={analysis} className={`${btn.ghost} flex-1`}>Analizar</Link>

@@ -27,7 +27,7 @@ function when(d: Date | null) {
 }
 
 function Player({ seat, color, bold }: { seat: Seat; color: "white" | "black"; bold: boolean }) {
-  const name = seat.person?.handle ?? "Cuenta borrada";
+  const name = seat.person?.handle ?? "Cuenta eliminada";
   return (
     <div className={`flex min-w-0 items-center gap-1.5 text-sm ${bold ? "font-bold" : "font-medium"}`}>
       <span aria-label={color === "white" ? "Blancas" : "Negras"} className={`size-2.5 shrink-0 rounded-[3px] ring-1 ring-foreground/30 ${color === "white" ? "bg-white" : "bg-neutral-900"}`} />

@@ -56,6 +56,19 @@ test("carga, guarda jugadas, cuenta el rating una sola vez y crea la revancha", 
   assert.deepEqual([row?.whiteId, row?.blackId, row?.status], [B, A, "playing"]);
 });
 
+test("una partida terminada carga sin el asiento de una cuenta eliminada; una en juego, no", { skip }, async () => {
+  const store = pgStore();
+  const ended = newGameId(), playing = newGameId();
+  games.push(ended, playing);
+  await db.insert(game).values([
+    { id: ended, whiteId: A, blackId: null, base: 180, increment: 0, rated: true, status: "ended", result: "1-0", termination: "resign", whiteRating: 1500, blackRating: 1612 },
+    { id: playing, whiteId: A, blackId: null, base: 180, increment: 0, rated: false, status: "playing" },
+  ]);
+  const loaded = await store.load(ended);
+  assert.deepEqual([loaded?.black.id, loaded?.black.name, loaded?.black.rating, loaded?.white.name], ["", "Cuenta eliminada", 1612, "rt_test_a"]);
+  assert.equal(await store.load(playing), null);
+});
+
 test("amigos = se siguen los dos, «visto» y los avisos de pg_notify", { skip }, async () => {
   const store = pgStore();
   await db.insert(follow).values({ userId: A, targetId: B });
