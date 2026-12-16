@@ -230,7 +230,18 @@
   --aside: 0px;
   /* En el teléfono, de borde a borde como chess.com. 100cqw es el ancho de main (100vw contaría la barra de scroll
      de una ventana de escritorio angosta) */
-  --board: calc(100cqw - var(--aside));
+  --fit: calc(100cqw - var(--aside));
+  /* --fit es lo que cabe; --board, lo que se usa. --inset: el margen de las coordenadas por fuera (4,2 %) */
+  --board: var(--fit);
+  --inset: calc(var(--board) * 0.042);
+}
+/* Casillas de un número entero de píxeles: con 94,625 px, cada capa del tablero (casillas, marcas, flechas) redondea
+   sus bordes por su lado y entre el resaltado y la casilla asoma una franja de 1 px. Sin round() queda el tamaño exacto */
+@supports (width: round(down, 1px, 1px)) {
+  .game {
+    --board: round(down, var(--fit), 8px);
+    --inset: calc(var(--board) - round(down, calc(var(--board) * 0.958), 8px));
+  }
 }
 .game[data-bars="false"] { --chrome: 32px; }
 /* La barra de evaluación: 22 px y 6 de hueco */
@@ -243,13 +254,13 @@
 }
 /* En horizontal, tablero al alto que queda bajo la cabecera y el panel al lado (variante land en game-layout.tsx) */
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 1023.98px) {
-  .game { --panel: 320px; --board: min(calc(100dvh - 56px - var(--chrome)), calc(100cqw - var(--panel) - 56px - var(--aside))); }
+  .game { --panel: 320px; --fit: min(calc(100dvh - 56px - var(--chrome)), calc(100cqw - var(--panel) - 56px - var(--aside))); }
   /* Sin barras de jugador, la fila del engranaje (pt-7 en game-layout.tsx) también cuenta */
   .game[data-bars="false"] { --chrome: 60px; }
 }
 /* --rail: el ancho de la barra lateral (components/ui/sidebar.tsx), abierta o estrecha según la dejó la persona */
 @media (min-width: 1024px) {
-  .game { --rail: var(--sidebar-width); --panel: 360px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - 64px - var(--aside))); }
+  .game { --rail: var(--sidebar-width); --panel: 360px; --fit: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - 64px - var(--aside))); }
   [data-slot="sidebar-wrapper"]:has([data-slot="sidebar"][data-state="collapsed"]) .game { --rail: var(--sidebar-width-icon); }
 }
 @media (min-width: 1280px) { .game { --panel: 420px; } }
@@ -257,6 +268,6 @@
 /* Con la columna del chat a la izquierda (--left, solo desde 1700 px): el panel vuelve a 420 hasta 1900 y el tablero
    descuenta la columna y un hueco más (3 huecos de 32 px en vez de 2) */
 @media (min-width: 1700px) {
-  .game[data-left="true"] { --left: 300px; --panel: 420px; --board: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - var(--left) - 96px - var(--aside))); }
+  .game[data-left="true"] { --left: 300px; --panel: 420px; --fit: min(calc(100dvh - var(--chrome)), calc(100vw - var(--rail) - var(--panel) - var(--left) - 96px - var(--aside))); }
 }
 @media (min-width: 1900px) { .game[data-left="true"] { --panel: 500px; } }
