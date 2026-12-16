@@ -3,7 +3,7 @@
 // (/notifications), como el inbox de GitHub. En la cabecera es un botón de ícono; en la barra lateral, una fila más.
 import { Bell as BellIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SidebarMenuBadge, SidebarMenuButton } from "@/components/ui/sidebar";
 import { loadNotices, readNotices } from "./actions";
@@ -22,7 +22,8 @@ function Count({ n, className }: { n: number; className: string }) {
 }
 
 export function Bell({ place }: { place: "header" | "sidebar" }) {
-  const { unread, setUnread, live } = useInbox();
+  const { unread, setUnread, live, start } = useInbox();
+  useEffect(start, [start]);
   const [list, setList] = useState<ShownNotice[] | null>(null);
   const load = () =>
     void loadNotices().then(({ notices, unread: n }) => {

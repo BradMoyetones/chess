@@ -1,7 +1,8 @@
 "use client";
 // El canal personal con `realtime`, abierto mientras se navega (va en el layout raíz: cambiar de página no lo corta).
 // Trae los amigos en línea y los avisos al instante: suma al número de la campana y muestra un aviso flotante para los
-// retos (con aceptar y rechazar) y los retos aceptados. Sin sesión no se conecta.
+// retos (con aceptar y rechazar) y los retos aceptados. Solo se conecta cuando la campana lo pide: la campana sale solo con
+// sesión y nombre elegido, así quien no ha entrado no pide un ticket que le respondería 401.
 import { parseServer, type Notice } from "@chess/contracts";
 import { cn } from "cn";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -20,9 +21,11 @@ type Inbox = {
   setUnread(fn: (n: number) => number): void;
   /** Avisos que llegaron en vivo desde que se abrió la página (la campana los suma a su lista) */
   readonly live: readonly Notice[];
+  /** Abre el canal (lo llama la campana) */
+  start(): void;
 };
 
-const Ctx = createContext<Inbox>({ online: new Set(), connected: false, unread: 0, setUnread: () => {}, live: [] });
+const Ctx = createContext<Inbox>({ online: new Set(), connected: false, unread: 0, setUnread: () => {}, live: [], start: () => {} });
 export const useInbox = () => useContext(Ctx);
 
 /** Cuánto se ve el aviso de un reto: luego sigue en la campana */
@@ -34,8 +37,11 @@ export function InboxProvider({ children }: { children: ReactNode }) {
   const [unread, setUnreadState] = useState(0);
   const [live, setLive] = useState<readonly Notice[]>([]);
   const setUnread = useRef((fn: (n: number) => number) => setUnreadState(fn)).current;
+  const [wanted, setWanted] = useState(false);
+  const start = useRef(() => setWanted(true)).current;
 
   useEffect(() => {
+    if (!wanted) return;
     let ws: WebSocket | null = null;
     let closed = false, retry = 0;
     let reconnect: ReturnType<typeof setTimeout> | undefined;
@@ -95,9 +101,9 @@ export function InboxProvider({ children }: { children: ReactNode }) {
       clearInterval(ping);
       ws?.close();
     };
-  }, []);
+  }, [wanted]);
 
-  return <Ctx.Provider value={{ online, connected, unread, setUnread, live }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ online, connected, unread, setUnread, live, start }}>{children}</Ctx.Provider>;
 }
 
 /** El punto verde de en línea, con el AvatarBadge de shadcn: va como hijo de `UserAvatar`. `id` = un amigo (solo los
