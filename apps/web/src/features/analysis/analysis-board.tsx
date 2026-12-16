@@ -18,7 +18,8 @@ import { useEngine } from "@/features/engine/use-engine";
 import { withoutClocks } from "@/features/live/pgn";
 import { loadOpenings, openingOf, type OpeningTable } from "@/features/openings/opening";
 import { usePreferences } from "@/features/preferences/provider";
-import { GameReview } from "@/features/review/game-review";
+import { CategoryIcon, categoryBadge } from "@/features/review/categories";
+import { ReviewSection, useGameReview } from "@/features/review/game-review";
 import { useShare, type ShareSource } from "@/features/share/share-dialog";
 import { Choice, Note } from "@/features/settings/ui";
 import { BarIcon, BarNav, BarRow, BarSeparator } from "@/features/shell/game-bar";
@@ -107,8 +108,14 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
   }), [tree, headers, viewed, orientation]);
   const { share, dialog: shareDialog } = useShare(source);
 
+  const reviewed = useGameReview(tree, engine, setReviewing);
+  const move = reviewed.byPath.get(path);
+  // La idea o la amenaza de la revisión, hasta cambiar de posición
+  const [reviewShapes, setReviewShapes] = useState<Shape[] | null>(null);
+  useEffect(() => setReviewShapes(null), [path]);
+
   const navigate = useCallback((to: Parameters<typeof analysis.navigate>[0]) => analysis.navigate(to), [analysis]);
-  const shapes: Shape[] = lines.flatMap((l, i) => (l.pv[0] ? [{ orig: l.pv[0].slice(0, 2), dest: l.pv[0].slice(2, 4), brush: i === 0 ? "G" : "B" }] : []));
+  const shapes: Shape[] = reviewShapes ?? lines.flatMap((l, i) => (l.pv[0] ? [{ orig: l.pv[0].slice(0, 2), dest: l.pv[0].slice(2, 4), brush: i === 0 ? "G" : "B" }] : []));
   const best = lines[0];
 
   const load = () => {
@@ -136,7 +143,7 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
       outside={prefs.coordinates === "outside"}
       aside={<EvalBar value={best?.eval ?? null} flipped={orientation === "black"} />}
       top={bar(other)}
-      board={<ChessBoard badges={endBadges(viewed.end, viewed.pieces)} store={analysis} orientation={orientation} shapes={shapes} />}
+      board={<ChessBoard badges={[...endBadges(viewed.end, viewed.pieces), ...(move ? [categoryBadge(move.category, move.uci.slice(2, 4))] : [])]} store={analysis} orientation={orientation} shapes={shapes} />}
       bottom={bar(orientation)}
       panel={
         <Panel
@@ -185,10 +192,18 @@ export function AnalysisBoard({ pgn, fen }: { pgn?: string; fen?: string }) {
                 {opening.name}
               </p>
             )}
-            <MoveTree root={tree} path={path} onSelect={(p) => analysis.navigate(p)} />
+            <MoveTree root={tree} path={path} onSelect={(p) => analysis.navigate(p)} badge={(p) => { const m = reviewed.byPath.get(p); return m && <CategoryIcon category={m.category} />; }} />
           </section>
           <section className={section} aria-label="Revisión">
-            <GameReview tree={tree} engine={engine} notation={prefs.notation} onRunning={setReviewing} onSelect={(p) => analysis.navigate(p)} />
+            <ReviewSection
+              review={reviewed}
+              path={path}
+              ready={!!engine}
+              notation={prefs.notation}
+              onSelect={(p) => analysis.navigate(p)}
+              onShapes={setReviewShapes}
+              onPlay={(from, uci) => { analysis.navigate(from); analysis.move(uci); }}
+            />
           </section>
           <section className="flex flex-col gap-3 p-4" aria-label="Importar y exportar">
             <Choice value={format} options={FORMATS} label="Formato" onChange={(f) => { setFormat(f); setNote(null); }} />
