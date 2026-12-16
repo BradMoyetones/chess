@@ -39,6 +39,7 @@ puzzle.retry()      // deshace la equivocada
 
 const editor = createEditor()
 editor.put('e4', { color: 'white', role: 'q' })
+editor.setEnPassant('e3') // solo si cabe: getSnapshot().enPassantSquares dice cuáles
 editor.getSnapshot().fen
 ```
 

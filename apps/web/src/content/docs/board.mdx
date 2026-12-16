@@ -37,6 +37,10 @@ clic y las de la app. Las flechas (clic derecho; Shift, Ctrl y Alt cambian el co
 | `marks` | casillas teñidas con su propio color (una jugada equivocada de un puzzle) |
 | `grabColor` | de quién son las piezas que se agarran aunque ahora no puedan mover (fuera de turno): siguen al puntero y vuelven. `bind()` pone el color de quien juega |
 | `onIllegal` | se llama cuando una pieza arrastrada cae en otra casilla a la que no puede ir |
+| `onDropOff` | una pieza soltada fuera del tablero se quita; sin él, vuelve a su casilla |
+| `onDrop` | cae en una casilla la pieza de `board.dragNew(piece, event)`, que se arrastra desde fuera (una reserva) |
+| `onSquareTap` | una casilla pulsada y soltada sin arrastrar, o Enter |
+| `onRightClick` | el clic derecho en una casilla; con él no se dibujan flechas |
 
 ## Temas
 
