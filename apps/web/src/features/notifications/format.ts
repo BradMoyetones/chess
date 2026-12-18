@@ -11,7 +11,7 @@ export function noticeText(n: Pick<Notice, "kind" | "game">): string {
     case "friend":
       return "y tú ahora son amigos";
     case "challenge":
-      return n.game ? `te retó a ${tcLabel(n.game)} ${n.game.rated ? "con rating" : "amistosa"}` : "te retó";
+      return n.game ? `te retó a ${tcLabel(n.game)} ${n.game.rated ? "con rating" : "sin rating"}` : "te retó";
     case "accepted":
       return "aceptó tu reto";
   }

@@ -65,7 +65,7 @@ export function GameList({ games, owner, pieceSet, boardTheme }: { games: GameRo
             <div className="hidden flex-col items-center gap-0.5 text-xs font-semibold text-muted-foreground sm:flex">
               <Icon className="size-4" aria-hidden />
               {tc(g.base, g.increment)}
-              {!g.rated && <span className="font-normal">amistosa</span>}
+              {!g.rated && <span className="font-normal">sin rating</span>}
             </div>
             <div className="grid min-w-0 gap-1.5">
               <Player seat={g.white} color="white" bold={g.white.person?.id === owner} />

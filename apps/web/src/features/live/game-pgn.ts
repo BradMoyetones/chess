@@ -21,7 +21,7 @@ function rowPgn(g: Row, name: (id: string | null) => string, clocks: boolean) {
   return pgnOf(
     treeOf(g.moves ? g.moves.split(" ") : [], g.clocks),
     {
-      event: `${CATEGORIES[categoryOf(g)]} ${g.rated ? "con rating" : "amistosa"}`,
+      event: `${CATEGORIES[categoryOf(g)]} ${g.rated ? "con rating" : "sin rating"}`,
       site: new URL(`/game/${g.id}`, site.url).href,
       startedAt: g.createdAt,
       white: name(g.whiteId),

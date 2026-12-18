@@ -254,7 +254,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
       panel={
         <Panel
           icon={Swords}
-          title={`${tcLabel(info.timeControl)} · ${info.rated ? "Con rating" : "Amistosa"}`}
+          title={`${tcLabel(info.timeControl)} · ${info.rated ? "Con rating" : "Sin rating"}`}
           bar={<>{notice}<BarRow>{row}</BarRow></>}
           inline={you && status.kind === "ended" ? <NavControls onNavigate={(to) => game.navigate(to)} /> : undefined}
           footer={
@@ -400,7 +400,7 @@ function GameCard({ info, startedAt }: { info: LiveInfo; startedAt: number }) {
         <Icon className="size-[18px] text-muted-foreground" aria-hidden />
         {CATEGORY[category]} {info.timeControl.base / 60}+{info.timeControl.increment}
         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${info.rated ? "bg-[#779556]/15 text-[#4f6a37] dark:text-[#a9c98d]" : "bg-foreground/[0.07] text-muted-foreground"}`}>
-          {info.rated ? "Con rating" : "Amistosa"}
+          {info.rated ? "Con rating" : "Sin rating"}
         </span>
       </p>
       <p className="mt-1.5 text-sm text-muted-foreground">

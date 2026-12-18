@@ -95,7 +95,7 @@ export function useLiveGame(id: string, onEvent?: (e: LiveEvent) => void, premov
       game = g;
       const { moves: _moves, clock: _clock, running: _running, ...rest } = state;
       // El inicio va primero (at 0); el resto del registro y el chat siguen igual tras reconectar
-      const start = { at: 0, text: `Partida ${state.status === "playing" ? "iniciada" : "terminada"} · ${tcText(state.timeControl)} · ${state.rated ? "con rating" : "amistosa"}` };
+      const start = { at: 0, text: `Partida ${state.status === "playing" ? "iniciada" : "terminada"} · ${tcText(state.timeControl)} · ${state.rated ? "con rating" : "sin rating"}` };
       info = {
         ...rest,
         you,

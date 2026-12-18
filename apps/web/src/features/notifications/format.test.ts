@@ -7,7 +7,7 @@ const actor = { id: "u1", handle: "Ana B", image: null, country: null };
 test("el texto y el enlace de cada aviso", () => {
   assert.equal(noticeText({ kind: "follow", game: null }), "empezó a seguirte");
   assert.equal(noticeText({ kind: "challenge", game: { id: "Abcdefgh", base: 180, increment: 2, rated: true } }), "te retó a 3+2 con rating");
-  assert.equal(noticeText({ kind: "challenge", game: { id: "Abcdefgh", base: 600, increment: 0, rated: false } }), "te retó a 10+0 amistosa");
+  assert.equal(noticeText({ kind: "challenge", game: { id: "Abcdefgh", base: 600, increment: 0, rated: false } }), "te retó a 10+0 sin rating");
   assert.equal(noticeHref({ actor, game: null }), "/u/Ana%20B");
   assert.equal(noticeHref({ actor, game: { id: "Abcdefgh", base: 60, increment: 0, rated: false } }), "/game/Abcdefgh");
 });

@@ -56,7 +56,7 @@ export function Challenge({ view, me }: { view: GameView; me: PersonCard | null 
   }, [mine, declined, router]);
 
   const link = typeof window === "undefined" ? "" : `${location.origin}/game/${view.id}`;
-  const label = `${tcLabel(view)} · ${view.rated ? "con rating" : "amistosa"}`;
+  const label = `${tcLabel(view)} · ${view.rated ? "con rating" : "sin rating"}`;
   return (
     <GameLayout
       outside={prefs.coordinates === "outside"}
