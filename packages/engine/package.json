@@ -1,7 +1,7 @@
 {
   "name": "@chess-fw/engine",
   "description": "UCI engine client for @chess-fw: a queued search API with MultiPV, evaluations from white's side, timeouts and pluggable worker or Node transports. Bring your own engine (such as Stockfish).",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
