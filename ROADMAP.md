@@ -464,7 +464,13 @@ Cierre de la fase, propuesto el 2026-12-15 (sección «Cierre» del artifact). L
    - **JSON-LD:** WebSite y Organization, ProfilePage con Person, documentación.
    - **Rastreo:** `robots.ts` y `sitemap.ts`. Hay que comprobar que el `robots.txt` gestionado de Cloudflare deje pasar el nuestro.
    - **Validación:** tests de metadatos, un script que recorre el sitemap y comprueba cada `og:image` (200, png, 1200×630), y en producción Rich Results, Sharing Debugger, Post Inspector y enlaces reales.
-11. **7.11 Invitados:** plugin `anonymous`, cola y retos sin rating, traspaso de partidas al registrarse.
+11. **7.11 Invitados:**
+   - **Sesión:** plugin `anonymous` de Better Auth al tocar «Jugar como invitado», «Crear reto como invitado» o «Aceptar como invitado». `user.is_anonymous` (migración 0011), nombre `Invitado-XXXX`, sin perfil ni `/u/`. Los nombres que empiezan por «invitado» quedan reservados.
+   - **Qué puede:** cola y retos por enlace sin rating (el servidor fuerza `rated: false`), revancha, compartir y PGN. **No:** rating, retar desde un perfil, seguir, avisos, Ajustes de perfil, intentos de puzzles.
+   - **Chat:** con un invitado en la partida, solo frases rápidas para los dos (decidido por Brad); las frases viven en `contracts` y `realtime` rechaza el resto.
+   - **Traspaso:** `onLinkAccount` → `moveGuest` mueve asientos, retos, chat y reportes en una transacción, salvo la partida contra la misma cuenta. Los invitados sin cuenta se quedan, sin limpieza (decidido por Brad).
+   - **Una partida a la vez** (para todos): la cola devuelve a la partida en juego, una sola búsqueda por persona, retos y revancha bloqueados con una en juego (dentro del mismo UPDATE al aceptar). «Partida en juego» en la barra lateral y una franja en el teléfono para volver.
+   - **Sala:** `realtime` suelta de memoria la partida terminada cuando ya nadie la mira; la siguiente visita la carga de la base con los dueños al día.
 12. **7.12 Cierre:** RD por inactividad (Glicko-2) · revisión a 360, 768 y 1440 en claro y oscuro, incluidas las páginas con sesión · prueba real con dos cuentas y un invitado · cada enlace compartido probado en WhatsApp, X y Discord · changeset y novedades.
 
 Decidido con Brad (2026-12-15, sección «Decidido» del artifact): logo el tablero de cuatro (versión 3); la cuenta se elimina al momento (sin días de gracia); el nombre de una cuenta eliminada queda libre; aperturas con la lista CC0 de Lichess (eco.json se descartó: mezcla fuentes y nombres interpolados, licencia de origen poco clara); la revisión de partida entra como 7.8.
