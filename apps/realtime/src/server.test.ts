@@ -13,7 +13,7 @@ const bea = { id: "u-bea", name: "bea", rating: 1500, provisional: true };
 const guestAna = { id: "u-inv", name: "Invitado-0042", rating: null, provisional: false, guest: true };
 const record = (id: string, base = 180): GameRecord => ({ id, white: ana, black: bea, timeControl: { base, increment: 0 }, rated: false, moves: [] });
 
-const store = memoryStore([record("Fools000"), record("Resign00"), record("Draw0000"), record("Flag0000", 1), record("Again000"), record("Spoof000"), record("Chat0000"), record("Closed00"), record("Moved000"), { ...record("Guest000"), white: guestAna }]);
+const store = memoryStore([record("Fools000"), record("Resign00"), record("Draw0000"), record("Flag0000", 1), record("Again000"), record("Spoof000"), record("Chat0000"), record("Closed00"), record("Moved000"), { ...record("Frozen00"), moves: ["e2e4", "e7e5"], clock: { white: 100_000, black: 90_000, at: Date.now() - 60_000 }, outcome: { result: "1-0", termination: "resign", ratings: null } }, { ...record("Flagged0"), moves: ["e2e4", "e7e5"], clock: { white: 100_000, black: 90_000, at: Date.now() - 60_000 }, outcome: { result: "1-0", termination: "timeout", ratings: null } }, { ...record("Guest000"), white: guestAna }]);
 const server = createRealtimeServer({ port: 0, secret: SECRET, store, offlineGraceMs: 50 });
 after(() => server.close());
 
@@ -404,5 +404,16 @@ test("terminada y sin nadie, la sala se suelta: la próxima visita la lee de la 
   c.send({ type: "hello", game: "Moved000" });
   const st = await c.until((m) => m.type === "state");
   assert.deepEqual(st.type === "state" && [st.you, st.game.status], ["black", "ended"]);
+  c.close();
+});
+
+test("una terminada que se vuelve a cargar muestra el reloj como quedó; por tiempo, el del que perdió en 0", async () => {
+  const c = await connect(ana);
+  c.send({ type: "hello", game: "Frozen00" });
+  const st = await c.until((m) => m.type === "state");
+  assert.deepEqual(st.type === "state" && [st.game.clock?.white, st.game.clock?.black], [100_000, 90_000]);
+  c.send({ type: "hello", game: "Flagged0" });
+  const st2 = await c.until((m) => m.type === "state" && m.game.id === "Flagged0");
+  assert.deepEqual(st2.type === "state" && [st2.game.clock?.white, st2.game.clock?.black], [100_000, 0]);
   c.close();
 });

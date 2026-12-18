@@ -21,7 +21,10 @@ export function ActiveGameBar({ id, place }: { id: string; place: "sidebar" | "s
   return (
     <div role="status" className="flex h-11 shrink-0 items-center gap-2.5 bg-primary px-4 text-sm font-semibold text-primary-foreground lg:hidden">
       <Swords className="size-4" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">Tienes una partida en juego</span>
+      <span className="min-w-0 flex-1 truncate">
+        <span className="sm:hidden">Partida en juego</span>
+        <span className="max-sm:hidden">Tienes una partida en juego</span>
+      </span>
       <Link href={`/game/${id}`} className="rounded-lg bg-primary-foreground px-3 py-1.5 text-primary transition hover:bg-primary-foreground/90">
         Volver a la partida
       </Link>
