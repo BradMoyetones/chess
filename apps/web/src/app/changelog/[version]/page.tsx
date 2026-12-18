@@ -8,6 +8,8 @@ import { ChangeList, EntryIcon, Highlights, KINDS, Tags } from "@/features/chang
 import { getEntry, listEntries, listVersions } from "@/features/changelog/source";
 import { longDate } from "@/features/docs/dates";
 import { TocAside, TocPopover, TocProvider } from "@/features/docs/toc";
+import { JsonLd } from "@/features/seo/json-ld";
+import { docJsonLd, pageMetadata } from "@/features/seo/metadata";
 import { SiteFooter } from "@/features/shell/site-footer";
 import { SiteHeader } from "@/features/shell/site-header";
 
@@ -19,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/changelog/[versio
   const { version } = await params;
   if (!(await listVersions()).includes(version)) return {};
   const { meta } = await getEntry(version);
-  return { title: `${version} · ${meta.title}`, description: meta.description };
+  return pageMetadata({ path: `/changelog/${version}`, title: `${version} · ${meta.title}`, description: meta.description, published: meta.date });
 }
 
 export default async function EntryPage({ params }: PageProps<"/changelog/[version]">) {
@@ -33,6 +35,7 @@ export default async function EntryPage({ params }: PageProps<"/changelog/[versi
 
   return (
     <TocProvider items={items}>
+      <JsonLd data={docJsonLd({ path: `/changelog/${version}`, title: `${version} · ${meta.title}`, description: meta.description, section: { path: "/changelog", title: "Lanzamientos" } })} />
       <div className="doc">
         <SiteHeader className="relative z-20" path="/docs" />
         <TocPopover />

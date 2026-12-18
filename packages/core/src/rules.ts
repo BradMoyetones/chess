@@ -97,6 +97,11 @@ export function validateFen(fen: string): { ok: true } | { ok: false; error: str
 /** Key for repetition: board, turn, castling and en passant, without the move counters. */
 export const positionKey = (fen: string): string => fen.split(' ').slice(0, 4).join(' ')
 
+/** Squares of the `color` pieces that attack `square` in this position (pins ignored), whoever is to move. */
+export function attackers(fen: string, square: Square, color: Color): Square[] {
+  return new Chess(fen, { skipValidation: true }).attackers(square as Parameters<Chess['attackers']>[0], color === 'white' ? 'w' : 'b')
+}
+
 const FILES = 'abcdefgh'
 const sq = (f: number, r: number): Square | null => (f >= 0 && f < 8 && r >= 0 && r < 8 ? FILES[f]! + (r + 1) : null)
 const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]] as const

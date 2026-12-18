@@ -31,8 +31,8 @@ export function SignupFlow({ taken }: { taken?: string }) {
   function claim(e: React.FormEvent) {
     e.preventDefault();
     if (status !== "free") return;
-    // Con sesión (entró por /login sin página) no hace falta crear cuenta
-    if (session.data) router.push(welcome);
+    // Con sesión (entró por /login sin página) no hace falta crear cuenta; el invitado sí la crea
+    if (session.data && !session.data.user.isAnonymous) router.push(welcome);
     else setStep(2);
   }
 

@@ -13,6 +13,8 @@ export interface Badge {
   readonly label?: string
   /** White SVG markup for the badge's icon. */
   readonly icon: string
+  /** false: shown in the corner at once, without the tint (a marker while stepping through moves). Default true. */
+  readonly animate?: boolean
 }
 
 export interface BoardOptions {
@@ -59,6 +61,16 @@ export interface BoardOptions {
   readonly onShapesChange?: (shapes: readonly Shape[]) => void
   /** Every click or keyboard press on a square, before the board handles it (editors place pieces with it). */
   readonly onSquareClick?: (square: Square) => void
+  /** A press released on the same square without dragging, or Enter on a square: unlike onSquareClick, a press that
+   *  becomes a drag is not a tap (an editor stamps pieces on taps and still lets pieces be dragged). */
+  readonly onSquareTap?: (square: Square) => void
+  /** A piece dragged off the board was dropped outside it. When set, the board takes the piece off at once (an
+   *  editor); the app keeps it off by updating pieces. Missing: the piece goes back to its square. */
+  readonly onDropOff?: (from: Square) => void
+  /** A piece dragged in with dragNew() was dropped on a square. */
+  readonly onDrop?: (drop: { readonly piece: Piece; readonly to: Square }) => void
+  /** When set, a right-click on a square calls it instead of drawing arrows and circles (an editor removes pieces). */
+  readonly onRightClick?: (square: Square) => void
   /** End-of-game markers. A new one animates in; one already shown stays put. */
   readonly badges?: readonly Badge[]
   /** Squares tinted in their own color under the pieces, such as a wrong puzzle move. */
@@ -69,6 +81,9 @@ export interface Board {
   readonly element: HTMLElement
   /** Updates any options; only what changed is redrawn. */
   set(options: Partial<BoardOptions>): void
+  /** Starts dragging a piece that is not on the board (an editor's spare pieces) from a pointerdown elsewhere: it
+   *  follows the pointer and, dropped on a square, calls onDrop. Dropped outside, nothing happens. */
+  dragNew(piece: Piece, event: PointerEvent): void
   destroy(): void
 }
 
@@ -82,7 +97,7 @@ const SQUARE = 'R'
 
 export function createBoard(container: HTMLElement, initial: BoardOptions): Board {
   const uid = `cfw${++boards}`
-  let o: Required<Omit<BoardOptions, 'theme' | 'onMove' | 'onPremove' | 'onPremoveCancel' | 'onIllegal' | 'onShapesChange' | 'onSquareClick'>> & BoardOptions = {
+  let o: Required<Omit<BoardOptions, 'theme' | 'onMove' | 'onPremove' | 'onPremoveCancel' | 'onIllegal' | 'onShapesChange' | 'onSquareClick' | 'onSquareTap' | 'onDropOff' | 'onDrop' | 'onRightClick'>> & BoardOptions = {
     theme: DEFAULT_THEME,
     geometry: STANDARD,
     orientation: 'white',
@@ -124,6 +139,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   // Highlighted squares sit under the pieces, like chess.com; arrows go over them
   const under = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   under.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1'
+  under.setAttribute('preserveAspectRatio', 'none')
+  under.setAttribute('shape-rendering', 'crispEdges')
   el.append(under)
   const piecesLayer = layer(2)
   // Above the pieces, like lichess: large sets would otherwise hide the corner labels
@@ -151,6 +168,8 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   let userShapes: Shape[] = []
   let drawing: { orig: Square; brush: string | null } | null = null
   let hover: Square | null = null
+  let dropping = false
+  let tap: Square | null = null
   let cursor: Square | null = null
   let keyboard = false
   let alt = false
@@ -209,6 +228,14 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     }
   }
 
+  function pieceNode(piece: Piece): HTMLElement {
+    const node = document.createElement('div')
+    node.style.cssText = `position:absolute;left:0;top:0;width:${100 / g().files}%;height:${100 / g().ranks}%;background:center/contain no-repeat;will-change:transform`
+    node.style.backgroundImage = `url("${pieceUrl(o.pieceSet, piece)}")`
+    piecesLayer.append(node)
+    return node
+  }
+
   function drawPieces(reposition: boolean): void {
     const { placed: next, removed } = reconcile(placed, o.pieces, () => nextId++)
     for (const p of removed) {
@@ -219,10 +246,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     for (const p of next) {
       let node = nodes.get(p.id)
       if (!node) {
-        node = document.createElement('div')
-        node.style.cssText = `position:absolute;left:0;top:0;width:${100 / g().files}%;height:${100 / g().ranks}%;background:center/contain no-repeat;will-change:transform`
-        node.style.backgroundImage = `url("${pieceUrl(o.pieceSet, p.piece)}")`
-        piecesLayer.append(node)
+        node = pieceNode(p.piece)
         nodes.set(p.id, node)
         place(node, p.square, false)
       } else if (reposition || before.get(p.id) !== p.square) place(node, p.square, !instant && !reposition)
@@ -242,23 +266,40 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
 
   const destsFrom = (sq: Square | null) => (sq ? [...(o.dests?.get(sq) ?? []), ...(o.premoveDests?.get(sq) ?? [])] : [])
 
+  // Fills and borders of whole squares go in SVG with crisp edges, like the squares themselves: with a fractional
+  // square size (757 / 8), a div rounds its edges differently and leaves a 1px seam of the square's colour
+  const crisp = (shapes: string[]) =>
+    shapes.length ? `<svg viewBox="0 0 ${g().files} ${g().ranks}" preserveAspectRatio="none" shape-rendering="crispEdges" style="position:absolute;inset:0;width:100%;height:100%">${shapes.join('')}</svg>` : ''
+
   function drawMarks(): void {
+    const fills: string[] = []
     const parts: string[] = []
+    const borders: string[] = []
+    const fill = (sq: Square, color: string) => {
+      const [x, y] = screenOf(sq, o.orientation, g())
+      fills.push(`<rect x="${x}" y="${y}" width="1" height="1" style="fill:${color}"/>`)
+    }
+    // A frame inside the square, w in squares
+    const frame = (sq: Square, w: number, color: string) => {
+      const [x, y] = screenOf(sq, o.orientation, g())
+      borders.push(`<path fill-rule="evenodd" style="fill:${color}" d="M${x} ${y}h1v1h-1zM${x + w} ${y + w}v${1 - 2 * w}h${1 - 2 * w}v${2 * w - 1}z"/>`)
+    }
     const mark = (sq: Square, style: string) => parts.push(`<div style="position:absolute;${box(sq)};${style}"></div>`)
     const last = o.lastMove && o.showLastMove ? [o.lastMove.from, o.lastMove.to] : []
-    for (const sq of last) mark(sq, 'background:var(--cfw-lastMove)')
-    for (const m of o.marks) mark(m.square, `background:${m.color}`)
-    for (const p of o.premoves) for (const sq of [p.from, p.to]) mark(sq, 'background:var(--cfw-premove)')
+    for (const sq of last) fill(sq, 'var(--cfw-lastMove)')
+    for (const m of o.marks) fill(m.square, m.color)
+    for (const p of o.premoves) for (const sq of [p.from, p.to]) fill(sq, 'var(--cfw-premove)')
     if (o.check) mark(o.check, 'background:radial-gradient(ellipse at center,var(--cfw-check) 0%,transparent 70%)')
     // Selecting a square of the last move does not stack a second yellow on it
-    if (selected && !last.includes(selected)) mark(selected, 'background:var(--cfw-selected)')
+    if (selected && !last.includes(selected)) fill(selected, 'var(--cfw-selected)')
     if (o.showDests) for (const sq of destsFrom(selected))
       mark(sq, o.pieces.has(sq)
         ? 'background:radial-gradient(circle closest-side,transparent 0 84%,var(--cfw-dest) 85% 100%,transparent 101%)'
         : 'background:radial-gradient(circle closest-side,var(--cfw-dest) 0 32%,transparent 33%)')
-    if (hover && drag?.moved) mark(hover, 'box-shadow:inset 0 0 0 0.66cqi var(--cfw-hover)')
-    if (cursor && keyboard && document.activeElement === el) mark(cursor, 'box-shadow:inset 0 0 0 3px var(--cfw-cursor)')
-    marks.innerHTML = parts.join('')
+    // 0.66% of the board's width, as before; the keyboard cursor stays 3px
+    if (hover && (drag?.moved || dropping)) frame(hover, 0.0066 * g().files, 'var(--cfw-hover)')
+    if (cursor && keyboard && document.activeElement === el) frame(cursor, 3 / (el.clientWidth / g().files || 60), 'var(--cfw-cursor)')
+    marks.innerHTML = crisp(fills) + parts.join('') + crisp(borders)
   }
 
   function drawShapes(): void {
@@ -305,7 +346,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
           : '')
       badgeLayer.append(node)
       badgeNodes.set(k, node)
-      const play = animate && !reduceMotion
+      const play = animate && b.animate !== false && !reduceMotion
       const ease = 'cubic-bezier(0, 0, 0.2, 1)'
       const first = { duration: play ? 300 : 0, fill: 'forwards' as const, easing: ease }
       const late = { delay: play ? 700 : 0, duration: play ? 300 : 0, fill: 'forwards' as const, easing: ease }
@@ -323,11 +364,11 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
   function drawPromotion(): void {
     promo.replaceChildren()
     promo.style.pointerEvents = promotion ? 'auto' : 'none'
+    promo.style.background = promotion ? 'rgba(0,0,0,0.3)' : ''
     if (!promotion) return
     const color = o.pieces.get(promotion.from)?.color ?? 'white'
     const [x, y0] = screenOf(promotion.to, o.orientation, g())
     const dir = y0 === 0 ? 1 : -1
-    promo.style.background = 'rgb(0 0 0 / 0.3)'
     o.promotionRoles.forEach((role, i) => {
       const b = document.createElement('button')
       b.type = 'button'
@@ -405,10 +446,12 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     }
     const sq = squareAtEvent(e)
     if (e.button === 2) {
-      if (sq) drawing = { orig: sq, brush: brushOf(e) }
+      if (sq && o.onRightClick) o.onRightClick(sq)
+      else if (sq) drawing = { orig: sq, brush: brushOf(e) }
       return
     }
     if (e.button !== 0) return
+    tap = sq
     if (userShapes.length) {
       userShapes = []
       o.onShapesChange?.(userShapes)
@@ -430,6 +473,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
     // Under 4px it is still a click on the piece (select it, or unselect it on a second click)
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return
     drag.moved = true
+    tap = null
     const over = squareAtEvent(e)
     if (over !== hover) {
       hover = over
@@ -458,12 +502,27 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
       drawShapes()
       return
     }
+    const tapped = tap
+    tap = null
+    if (tapped && e.type === 'pointerup' && squareAtEvent(e) === tapped) o.onSquareTap?.(tapped)
     if (!drag) return
     alt = e.altKey
     const d = drag
     drag = null
     hover = null
     const to = squareAtEvent(e)
+    const dropOff = o.onDropOff
+    if (d.moved && !to && dropOff) {
+      // Off the board in an editor: the piece goes at once, without flying back first
+      const pieces = new Map(o.pieces)
+      pieces.delete(d.from)
+      o = { ...o, pieces }
+      selected = null
+      drawPieces(false)
+      drawMarks()
+      dropOff(d.from)
+      return
+    }
     if (d.moved) {
       if (to && to !== d.from && destsFrom(d.from).includes(to)) attempt(d.from, to, d.node)
       else {
@@ -493,6 +552,7 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
       announce(cursor!)
     } else if (e.key === 'Enter' || e.key === ' ') {
       press(cursor)
+      if (cursor) o.onSquareTap?.(cursor)
       if (selected) announce(selected)
     } else if (e.key === 'Escape') selected = null
     else return
@@ -541,6 +601,33 @@ export function createBoard(container: HTMLElement, initial: BoardOptions): Boar
         badgeNodes.clear()
         drawBadges(false)
       } else if (changed('badges')) drawBadges(true)
+    },
+    dragNew(piece, e) {
+      const node = pieceNode(piece)
+      follow(node, e)
+      dropping = true
+      const move = (ev: PointerEvent) => {
+        follow(node, ev)
+        const over = squareAtEvent(ev)
+        if (over !== hover) {
+          hover = over
+          drawMarks()
+        }
+      }
+      const end = (ev: PointerEvent) => {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', end)
+        window.removeEventListener('pointercancel', end)
+        node.remove()
+        dropping = false
+        hover = null
+        drawMarks()
+        const to = ev.type === 'pointerup' ? squareAtEvent(ev) : null
+        if (to) o.onDrop?.({ piece, to })
+      }
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', end)
+      window.addEventListener('pointercancel', end)
     },
     destroy() {
       el.remove()

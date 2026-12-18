@@ -3,7 +3,7 @@
 //   precisión de una jugada = 103,1668·e^(−0,04354·pérdida) − 3,1669 (+1 por lo imperfecto del análisis), entre 0 y 100
 //   precisión de la partida = (media ponderada por volatilidad + media armónica) / 2; el peso de cada jugada es la
 //   desviación típica del % de victoria en una ventana deslizante (tamaño n/10 entre 2 y 8), entre 0,5 y 12.
-// Imprecisión, error y error grave: pérdidas de 5, 10 y 15 puntos de % de victoria (los 0,1/0,2/0,3 de lichess en −1…1).
+// La categoría de cada jugada (imprecisión, error, brillante…) va aparte, en classify.ts.
 export type Evaluation = { readonly cp: number } | { readonly mate: number };
 
 export const winPercent = (e: Evaluation): number => {
@@ -17,9 +17,6 @@ export const moveAccuracy = (before: number, after: number): number => {
   return Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * loss) - 3.166924740191411 + 1));
 };
 
-export type Judgement = "inaccuracy" | "mistake" | "blunder" | null;
-export const judge = (loss: number): Judgement => (loss >= 15 ? "blunder" : loss >= 10 ? "mistake" : loss >= 5 ? "inaccuracy" : null);
-
 const std = (xs: readonly number[]) => {
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;
   return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length);
@@ -27,8 +24,8 @@ const std = (xs: readonly number[]) => {
 
 export interface Review {
   readonly accuracy: { readonly white: number; readonly black: number };
-  /** Por jugada (índice 0 = la primera jugada): quién la hizo, cuánto % perdió, su precisión y su juicio */
-  readonly moves: readonly { readonly color: "white" | "black"; readonly loss: number; readonly accuracy: number; readonly judgement: Judgement }[];
+  /** Por jugada (índice 0 = la primera jugada): quién la hizo, cuánto % perdió y su precisión */
+  readonly moves: readonly { readonly color: "white" | "black"; readonly loss: number; readonly accuracy: number }[];
 }
 
 /** `wins`: % de victoria de blancas en cada posición, desde la inicial (n jugadas → n + 1 posiciones) */
@@ -38,7 +35,7 @@ export function review(wins: readonly number[], firstMover: "white" | "black" = 
     // Desde el punto de vista de quien juega
     const b = color === "white" ? wins[i]! : 100 - wins[i]!, a = color === "white" ? after : 100 - after;
     const loss = Math.max(0, b - a);
-    return { color, loss, accuracy: moveAccuracy(b, a), judgement: judge(loss) };
+    return { color, loss, accuracy: moveAccuracy(b, a) };
   });
   const size = Math.max(2, Math.min(8, Math.floor(wins.length / 10)));
   const windows = wins.length <= size ? [wins] : [...Array(size - 2).fill(wins.slice(0, size)), ...Array.from({ length: wins.length - size + 1 }, (_, i) => wins.slice(i, i + size))];

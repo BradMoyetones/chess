@@ -111,6 +111,9 @@ export const game = pgTable(
     moves: text("moves").default("").notNull(),
     whiteMs: integer("white_ms"),
     blackMs: integer("black_ms"),
+    /** Tiempo que le quedaba a quien jugó, tras cada jugada (ms, [%clk] del PGN). Desde la migración 0010: las partidas
+     *  anteriores no lo tienen y solo vale si mide lo mismo que moves */
+    clocks: integer("clocks").array(),
     lastMoveAt: timestamp("last_move_at"),
     result: text("result").default("*").notNull(),
     termination: text("termination"),

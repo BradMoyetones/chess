@@ -1,5 +1,6 @@
 import type { Category } from "@chess/contracts";
-import type { Metadata } from "next";
+import { pageMetadata } from "@/features/seo/metadata";
+import { PAGES } from "@/features/seo/pages";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Flag } from "@/features/profile/flag";
@@ -9,7 +10,7 @@ import { AppShell } from "@/features/shell/app-shell";
 import { CATEGORIES, provisional } from "@/features/profile/tracks";
 import { getLeaderboard } from "@/features/social/queries";
 
-export const metadata: Metadata = { title: "Clasificación" };
+export const metadata = pageMetadata(PAGES.leaderboard);
 
 export default function LeaderboardPage({ searchParams }: PageProps<"/leaderboard">) {
   return (

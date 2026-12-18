@@ -71,6 +71,20 @@
       "when": 1797293612737,
       "tag": "0009_cool_mulholland_black",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797387713038,
+      "tag": "0010_wise_jean_grey",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797552440465,
+      "tag": "0011_huge_mariko_yashida",
+      "breakpoints": true
     }
   ]
 }

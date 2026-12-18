@@ -7,6 +7,7 @@ import { Flag } from "./flag";
 import type { GameRow, Seat } from "./history";
 import { MiniBoard } from "./mini-board";
 import { UserAvatar } from "./user-avatar";
+import { Badge } from "@/components/ui/badge";
 
 export const TRACK_ICON: Record<Category, LucideIcon> = { bullet: Rocket, blitz: Zap, rapid: Timer, classical: Hourglass };
 const OUTCOME = {
@@ -27,11 +28,17 @@ function when(d: Date | null) {
 }
 
 function Player({ seat, color, bold }: { seat: Seat; color: "white" | "black"; bold: boolean }) {
-  const name = seat.person?.handle ?? "Cuenta borrada";
+  const name = seat.person?.handle ?? "Cuenta eliminada";
   return (
     <div className={`flex min-w-0 items-center gap-1.5 text-sm ${bold ? "font-bold" : "font-medium"}`}>
       <span aria-label={color === "white" ? "Blancas" : "Negras"} className={`size-2.5 shrink-0 rounded-[3px] ring-1 ring-foreground/30 ${color === "white" ? "bg-white" : "bg-neutral-900"}`} />
-      {seat.person ? (
+      {seat.person?.guest ? (
+        <>
+          <UserAvatar person={seat.person} className="size-5 text-[10px]" />
+          <span className="truncate">{name}</span>
+          <Badge variant="secondary">Invitado</Badge>
+        </>
+      ) : seat.person ? (
         <>
           <UserAvatar person={seat.person} className="size-5 text-[10px]" />
           <Link href={`/u/${encodeURIComponent(name)}`} className="relative z-10 truncate hover:underline">{name}</Link>
@@ -58,7 +65,7 @@ export function GameList({ games, owner, pieceSet, boardTheme }: { games: GameRo
             <div className="hidden flex-col items-center gap-0.5 text-xs font-semibold text-muted-foreground sm:flex">
               <Icon className="size-4" aria-hidden />
               {tc(g.base, g.increment)}
-              {!g.rated && <span className="font-normal">amistosa</span>}
+              {!g.rated && <span className="font-normal">sin rating</span>}
             </div>
             <div className="grid min-w-0 gap-1.5">
               <Player seat={g.white} color="white" bold={g.white.person?.id === owner} />

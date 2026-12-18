@@ -1,14 +1,17 @@
 "use client";
 // Los filtros de Partidas (como lichess): un botón por vista, el ritmo y la búsqueda por rival. Todo va en la URL
 // (?tab=games&show=&tc=&q=), así el servidor filtra y el enlace se comparte; cambiar un filtro vuelve a la página 1.
-import { Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CATEGORIES, SHOW, type GameFilter } from "./tracks";
 
 const ALL = "all";
+const exportQuery = (f: GameFilter) =>
+  new URLSearchParams({ ...(f.show !== ALL ? { show: f.show } : {}), ...(f.category ? { tc: f.category } : {}), ...(f.q ? { q: f.q } : {}) });
 
 export function GameFilters({ filter }: { filter: GameFilter }) {
   const router = useRouter();
@@ -68,6 +71,10 @@ export function GameFilters({ filter }: { filter: GameFilter }) {
           <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar rival" maxLength={40} className="ps-8" />
         </label>
+        {/* Todas las partidas con estos filtros, en un PGN (/u/[handle]/games.pgn) */}
+        <a href={`${pathname}/games.pgn?${exportQuery(filter)}`} download aria-label="Descargar estas partidas en PGN" title="Descargar estas partidas en PGN" className={buttonVariants({ variant: "outline", size: "icon", className: "shrink-0" })}>
+          <Download className="size-4" aria-hidden />
+        </a>
       </div>
     </div>
   );

@@ -19,6 +19,13 @@ export type Ongoing = {
 // shortcut: los retos no caducan todavía; se muestran los de las últimas 24 h hasta que caduquen de verdad
 const OPEN_FOR_MS = 24 * 60 * 60 * 1000;
 
+/** La partida en juego de alguien, si tiene una. Nadie juega dos a la vez (como chess.com y lichess): con una en juego no
+ *  se busca, ni se crea ni se acepta un reto, y el sitio ofrece volver a ella */
+export async function activeGameOf(userId: string): Promise<string | null> {
+  const [g] = await db.select({ id: game.id }).from(game).where(and(eq(game.status, "playing"), or(eq(game.whiteId, userId), eq(game.blackId, userId)))).limit(1);
+  return g?.id ?? null;
+}
+
 export async function getOngoing(me: string): Promise<Ongoing[]> {
   const rows = await db
     .select({ id: game.id, status: game.status, base: game.base, increment: game.increment, rated: game.rated, whiteId: game.whiteId, blackId: game.blackId, createdBy: game.createdBy, invitedId: game.invitedId })

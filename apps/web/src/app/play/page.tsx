@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/features/seo/metadata";
+import { PAGES } from "@/features/seo/pages";
 import { Suspense } from "react";
+import { isGuest } from "@/features/auth/guest";
 import { getUser } from "@/features/auth/session";
 import { PlayView } from "@/features/bots/play-view";
 import { getPreferences } from "@/features/preferences/get";
@@ -9,7 +11,7 @@ import { AppShell } from "@/features/shell/app-shell";
 import { getFriends } from "@/features/social/friends";
 import { getOngoing } from "@/features/live/ongoing";
 
-export const metadata: Metadata = { title: "Jugar", description: "Juega contra diez bots, de 250 a 3200 de rating, con Stockfish." };
+export const metadata = pageMetadata(PAGES.play);
 
 export default function PlayPage({ searchParams }: PageProps<"/play">) {
   return (
@@ -29,7 +31,7 @@ async function Play({ searchParams }: Pick<PageProps<"/play">, "searchParams">) 
   const [friends, ongoing] = profile ? await Promise.all([getFriends(user.id), getOngoing(user.id)]) : [null, null];
   return (
     <PreferencesProvider initial={await getPreferences()}>
-      <PlayView key={initial} me={profile?.handle ?? "Tú"} signedIn={!!profile} initialMode={initial} friends={friends} ongoing={ongoing} />
+      <PlayView key={initial} me={profile?.handle ?? (isGuest(user) ? user!.name : "Tú")} signedIn={!!profile} guest={isGuest(user)} needsHandle={!!user && !profile && !isGuest(user)} initialMode={initial} friends={friends} ongoing={ongoing} />
     </PreferencesProvider>
   );
 }

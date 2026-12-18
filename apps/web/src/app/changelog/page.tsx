@@ -1,16 +1,17 @@
 import "@/features/docs/docs.css";
 import "@/features/changelog/changelog.css";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ChangeList, EntryIcon, Highlights, Tags } from "@/features/changelog/parts";
 import type { EntryMeta } from "@/features/changelog/entry";
 import { listEntries } from "@/features/changelog/source";
 import { longDate } from "@/features/docs/dates";
 import { TocAside, TocPopover, TocProvider } from "@/features/docs/toc";
+import { pageMetadata } from "@/features/seo/metadata";
+import { PAGES } from "@/features/seo/pages";
 import { SiteFooter } from "@/features/shell/site-footer";
 import { SiteHeader } from "@/features/shell/site-header";
 
-export const metadata: Metadata = { title: "Lanzamientos", description: "Cada versión de @chess-fw: qué trae, qué cambió y qué se arregló." };
+export const metadata = pageMetadata(PAGES.changelog);
 
 const monthName = new Intl.DateTimeFormat("es", { month: "long", year: "numeric", timeZone: "UTC" });
 const month = (ym: string) => {

@@ -34,7 +34,7 @@ export function GameLayout({ board, top, bottom, aside, panel, outside, left }: 
           {top && <div className="ms-(--aside) h-10 max-lg:ps-3 max-lg:pe-10">{top}</div>}
           <div className="flex gap-1.5">
             {aside && <div className="w-[22px] shrink-0">{aside}</div>}
-            <div className={`w-(--board) ${outside ? "lg:ps-[4.2%] lg:pb-[4.2%]" : ""}`}>{board}</div>
+            <div className={`w-(--board) ${outside ? "lg:ps-(--inset) lg:pb-(--inset)" : ""}`}>{board}</div>
           </div>
           {bottom && <div className="ms-(--aside) h-10 max-lg:px-3">{bottom}</div>}
         </section>

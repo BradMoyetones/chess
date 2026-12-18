@@ -95,10 +95,13 @@ const css = (url: string) => `url("${url.replace(/["\\]/g, '\\$&')}")`
 /** The squares as one CSS background: a single SVG over the whole board with crisp edges. A repeating conic gradient
  *  leaves notches at the square corners in Chrome whenever a square is a fractional number of pixels. */
 export function checkerboard(light: string, dark: string, files = 8, ranks = 8): string {
+  return `url("data:image/svg+xml,${encodeURIComponent(checkerboardSvg(light, dark, files, ranks))}") 0 0 / 100% 100% no-repeat`
+}
+
+function checkerboardSvg(light: string, dark: string, files: number, ranks: number, style = ''): string {
   let d = ''
   for (let y = 0; y < ranks; y++) for (let x = (y + 1) % 2; x < files; x += 2) d += `M${x} ${y}h1v1h-1z`
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${files} ${ranks}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect width="${files}" height="${ranks}" fill="${light}"/><path d="${d}" fill="${dark}"/></svg>`
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0 / 100% 100% no-repeat`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${files} ${ranks}" preserveAspectRatio="none" shape-rendering="crispEdges"${style}><rect width="${files}" height="${ranks}" fill="${light}"/><path d="${d}" fill="${dark}"/></svg>`
 }
 
 /** Paints the surface and sets the overlay colors as CSS variables on the board element. */
@@ -113,7 +116,9 @@ export function applyTheme(el: HTMLElement, tiles: HTMLElement, theme: BoardThem
   el.style.background = ''
   tiles.replaceChildren()
   if (s.kind === 'colors') {
-    el.style.background = checkerboard(s.light, s.dark, g.files, g.ranks)
+    // In the page and not as a background: Chrome rounds a fractional square edge (757 / 8) the same way here as in
+    // the highlight and shape layers, which are inline SVG too, so they meet the squares without a seam
+    tiles.innerHTML = checkerboardSvg(s.light, s.dark, g.files, g.ranks, ' style="position:absolute;inset:0;width:100%;height:100%"')
   } else if (s.kind === 'image') {
     el.style.background = `${css(s.src)} 0 0 / 100% 100% no-repeat`
   } else {

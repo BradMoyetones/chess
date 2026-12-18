@@ -1,0 +1,52 @@
+---
+title: Editar posiciones con el tablero
+description: Piezas que se arrastran desde una reserva, se quitan soltándolas fuera y se ponen casilla por casilla; resaltados que encajan en la casilla.
+date: 2026-12-15
+icon: sparkles
+tint: "#779556"
+tags: [board, react, core]
+highlights:
+  - icon: cursor
+    title: Arrastrar, soltar y quitar
+    text: Una pieza nueva sale de la reserva con dragNew; soltada fuera del tablero, desaparece.
+    to: arrastrar-soltar-y-quitar
+  - icon: check
+    title: Casillas exactas
+    text: Casillas, resaltados y marcas del clic derecho se dibujan igual y encajan borde con borde.
+    to: casillas-exactas
+changes:
+  new:
+    - "@chess-fw/board: onDropOff, onDrop y dragNew(piece, event), para editar posiciones."
+    - "@chess-fw/board: onSquareTap (pulsar y soltar sin arrastrar, o Enter) y onRightClick, que sustituye a las flechas."
+    - "@chess-fw/react: <Board ref> da el tablero."
+    - "@chess-fw/core: el editor pone y lee la casilla al paso (setEnPassant, enPassantSquares)."
+    - "@chess-fw/core: attackers(fen, square, color), las piezas de un color que atacan una casilla."
+    - "@chess-fw/board: Badge.animate: false pone la insignia en la esquina al momento, sin la animación."
+  improved:
+    - "@chess-fw/board: casillas, resaltados y marcas en SVG nítido, alineados entre sí."
+  fixed:
+    - "@chess-fw/board: elegir o cancelar la coronación ya no deja el tablero oscurecido."
+---
+
+## Arrastrar, soltar y quitar
+
+`dragNew` arrastra una pieza que no está en el tablero, por ejemplo desde una reserva: sigue al puntero y, al soltarla
+en una casilla, llama a `onDrop`. Con `onDropOff`, una pieza soltada fuera del tablero se quita al instante; sin él,
+vuelve a su casilla como siempre.
+
+```ts
+const board = createBoard(el, {
+  pieceSet,
+  onDrop: ({ piece, to }) => editor.put(to, piece),
+  onDropOff: (from) => editor.put(from, null),
+  onSquareTap: (square) => editor.put(square, tool),
+  onRightClick: (square) => editor.put(square, null),
+})
+reserve.onpointerdown = (e) => board.dragNew({ color: 'white', role: 'q' }, e)
+```
+
+## Casillas exactas
+
+Las casillas y todo lo que se pinta encima (última jugada, selección, el marco al arrastrar, las casillas del clic
+derecho) se dibujan como SVG nítido sobre la misma cuadrícula. Con casillas de un número entero de píxeles encajan
+borde con borde; este sitio redondea el tablero a un múltiplo de 8.

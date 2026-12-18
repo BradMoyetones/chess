@@ -1,7 +1,7 @@
 // Las partidas en Postgres (tablas game y rating de @chess/db). Cada jugada se guarda al momento; al terminar, resultado
 // y ratings van en una sola transacción, con la fila de la partida bloqueada para que un final no se cuente dos veces.
 import { categoryOf, INBOX_CHANNEL, inboxPayload, newGameId } from "@chess/contracts";
-import { block, db, follow, game, gameChat, listen, rating, userProfile } from "@chess/db";
+import { block, db, follow, game, gameChat, listen, rating, user, userProfile } from "@chess/db";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { isProvisional, NEW_PLAYER, update, type Glicko } from "./glicko.ts";
 import type { GameRecord, GameStore, Player, Ratings, Termination } from "./store.ts";
@@ -10,19 +10,25 @@ export function pgStore(): GameStore {
   return {
     async load(id) {
       const [g] = await db.select().from(game).where(eq(game.id, id));
-      if (!g || g.status === "open" || !g.whiteId || !g.blackId) return null;
-      const ids = [g.whiteId, g.blackId];
+      const ended = g?.status === "ended";
+      // Un asiento vacío solo puede quedar en una terminada: era de una cuenta que se eliminó (7.9)
+      if (!g || g.status === "open" || (!ended && (!g.whiteId || !g.blackId))) return null;
+      const ids = [g.whiteId, g.blackId].filter((x): x is string => !!x);
       const category = categoryOf({ base: g.base, increment: g.increment });
       const [profiles, ratings] = await Promise.all([
-        db.select({ userId: userProfile.userId, handle: userProfile.handle }).from(userProfile).where(inArray(userProfile.userId, ids)),
+        // Un invitado no tiene perfil: su nombre es el de Better Auth («Invitado-XXXX»)
+        db.select({ userId: user.id, handle: userProfile.handle, name: user.name, guest: user.isAnonymous }).from(user).leftJoin(userProfile, eq(userProfile.userId, user.id)).where(inArray(user.id, ids)),
         db.select().from(rating).where(and(inArray(rating.userId, ids), eq(rating.category, category))),
       ]);
-      const player = (userId: string, before: number | null): Player => {
+      const player = (userId: string | null, before: number | null): Player => {
+        // id vacío: no coincide con nadie, así nadie juega por ese asiento ni recibe su revancha
+        if (!userId) return { id: "", name: "Cuenta eliminada", rating: before, provisional: false };
         const r: Glicko = ratings.find((x) => x.userId === userId) ?? NEW_PLAYER;
         // Una partida terminada muestra el rating con el que se jugó
-        return { id: userId, name: profiles.find((p) => p.userId === userId)?.handle ?? "—", rating: before ?? Math.round(r.rating), provisional: isProvisional(r) };
+        const p = profiles.find((x) => x.userId === userId);
+        if (p?.guest) return { id: userId, name: p.name, rating: null, provisional: false, guest: true };
+        return { id: userId, name: p?.handle ?? "—", rating: before ?? Math.round(r.rating), provisional: isProvisional(r) };
       };
-      const ended = g.status === "ended";
       return {
         id,
         white: player(g.whiteId, ended ? g.whiteRating : null),
@@ -46,13 +52,14 @@ export function pgStore(): GameStore {
       };
     },
 
-    async saveMove(id, uci, clock) {
+    async saveMove(id, uci, clock, mover) {
       await db
         .update(game)
         .set({
           moves: sql`case when ${game.moves} = '' then ${uci} else ${game.moves} || ' ' || ${uci} end`,
           whiteMs: Math.round(clock.white),
           blackMs: Math.round(clock.black),
+          clocks: sql`array_append(${game.clocks}, ${Math.round(clock[mover])}::integer)`,
           lastMoveAt: new Date(),
         })
         .where(and(eq(game.id, id), eq(game.status, "playing")));
@@ -145,6 +152,11 @@ export function pgStore(): GameStore {
         return chat === "everyone" || (chat === "friends" && follows!.n === 2);
       };
       return lets(a) && lets(b);
+    },
+
+    async activeGame(userId) {
+      const [g] = await db.select({ id: game.id }).from(game).where(and(eq(game.status, "playing"), or(eq(game.whiteId, userId), eq(game.blackId, userId)))).limit(1);
+      return g?.id ?? null;
     },
 
     async createGame({ white, black, timeControl, rated }) {

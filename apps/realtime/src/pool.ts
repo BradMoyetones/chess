@@ -21,8 +21,12 @@ export function createPool<C>(deps: { now: () => number }) {
   const seekers = new Map<C, Seeker<C>>();
   const key = (s: Seeker<C>) => `${s.timeControl.base}+${s.timeControl.increment}${s.rated ? "r" : "c"}`;
   return {
-    join(seeker: Omit<Seeker<C>, "since">) {
+    /** Una búsqueda por persona: la nueva reemplaza a la de otra pestaña, que se devuelve para avisarle */
+    join(seeker: Omit<Seeker<C>, "since">): C[] {
+      const replaced = [...seekers.values()].filter((s) => s.userId === seeker.userId && s.conn !== seeker.conn).map((s) => s.conn);
+      for (const c of replaced) seekers.delete(c);
       seekers.set(seeker.conn, { ...seeker, since: deps.now() });
+      return replaced;
     },
     leave(conn: C) {
       return seekers.delete(conn);

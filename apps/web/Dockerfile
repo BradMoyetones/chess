@@ -19,8 +19,10 @@ RUN addgroup -S chess && adduser -S chess -G chess
 COPY --from=build --chown=chess:chess /app/apps/web/.next/standalone ./
 COPY --from=build --chown=chess:chess /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=build --chown=chess:chess /app/apps/web/public ./apps/web/public
-# Lo que se lee del disco en tiempo de ejecución: la documentación y los lanzamientos (MDX)
+# Lo que se lee del disco en tiempo de ejecución: la documentación y los lanzamientos (MDX), y las fuentes de las imágenes
 COPY --from=build --chown=chess:chess /app/apps/web/src/content ./apps/web/src/content
+# Mona Sans estática para las imágenes para compartir (Satori no lee la variable)
+COPY --from=build --chown=chess:chess /app/apps/web/src/fonts/og ./apps/web/src/fonts/og
 USER chess
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]

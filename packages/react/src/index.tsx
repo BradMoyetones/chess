@@ -1,6 +1,6 @@
 import { bind, createBoard, type BindOptions, type Board as BoardApi, type BoardOptions, type PieceSet, type Playable } from '@chess-fw/board'
 import { formatClock, remaining, type ClockState, type Color, type Readable } from '@chess-fw/core'
-import { useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore, type CSSProperties, type ReactElement } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore, type CSSProperties, type ReactElement, type Ref } from 'react'
 
 const self = <S,>(s: S) => s
 
@@ -43,10 +43,17 @@ export interface BoardProps extends Partial<BoardOptions>, BindOptions {
   readonly store?: Playable
   readonly className?: string
   readonly style?: CSSProperties
+  /** The board itself, for what props cannot do, such as dragNew() from an editor's spare pieces. */
+  readonly ref?: Ref<BoardApi>
+}
+
+const setRef = <T,>(ref: Ref<T> | undefined, value: T | null) => {
+  if (typeof ref === 'function') ref(value)
+  else if (ref) ref.current = value
 }
 
 /** The @chess-fw/board element. Give theme and pieceSet stable references: a new object redraws the board. */
-export function Board({ store, color, className, style, ...options }: BoardProps): ReactElement {
+export function Board({ store, color, className, style, ref, ...options }: BoardProps): ReactElement {
   const host = useRef<HTMLDivElement>(null)
   const board = useRef<BoardApi | null>(null)
   // Props left out must not overwrite what bind() set, so only defined ones pass through.
@@ -55,7 +62,9 @@ export function Board({ store, color, className, style, ...options }: BoardProps
   useLayoutEffect(() => {
     const b = createBoard(host.current!, defined)
     board.current = b
+    setRef(ref, b)
     return () => {
+      setRef(ref, null)
       board.current = null
       b.destroy()
     }

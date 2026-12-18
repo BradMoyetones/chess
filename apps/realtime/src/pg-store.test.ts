@@ -32,10 +32,13 @@ test("carga, guarda jugadas, cuenta el rating una sola vez y crea la revancha", 
   const loaded = await store.load(id);
   assert.deepEqual([loaded?.white.name, loaded?.white.rating, loaded?.white.provisional, loaded?.moves], ["rt_test_a", 1500, true, []]);
 
-  await store.saveMove(id, "e2e4", { white: 180_000, black: 180_000 });
-  await store.saveMove(id, "e7e5", { white: 178_400, black: 179_100 });
+  await store.saveMove(id, "e2e4", { white: 180_000, black: 180_000 }, "white");
+  await store.saveMove(id, "e7e5", { white: 178_400, black: 179_100 }, "black");
   const again = await store.load(id);
   assert.deepEqual(again?.moves, ["e2e4", "e7e5"]);
+  // El reloj de quien jugó, uno por jugada (el [%clk] del PGN)
+  const [saved] = await db.select({ clocks: game.clocks }).from(game).where(eq(game.id, id));
+  assert.deepEqual(saved?.clocks, [180_000, 179_100]);
   assert.deepEqual([again?.clock?.white, again?.clock?.black], [178_400, 179_100]);
 
   const ratings = await store.finish(id, "1-0", "resign");
@@ -51,6 +54,19 @@ test("carga, guarda jugadas, cuenta el rating una sola vez y crea la revancha", 
   games.push(next);
   const [row] = await db.select().from(game).where(eq(game.id, next));
   assert.deepEqual([row?.whiteId, row?.blackId, row?.status], [B, A, "playing"]);
+});
+
+test("una partida terminada carga sin el asiento de una cuenta eliminada; una en juego, no", { skip }, async () => {
+  const store = pgStore();
+  const ended = newGameId(), playing = newGameId();
+  games.push(ended, playing);
+  await db.insert(game).values([
+    { id: ended, whiteId: A, blackId: null, base: 180, increment: 0, rated: true, status: "ended", result: "1-0", termination: "resign", whiteRating: 1500, blackRating: 1612 },
+    { id: playing, whiteId: A, blackId: null, base: 180, increment: 0, rated: false, status: "playing" },
+  ]);
+  const loaded = await store.load(ended);
+  assert.deepEqual([loaded?.black.id, loaded?.black.name, loaded?.black.rating, loaded?.white.name], ["", "Cuenta eliminada", 1612, "rt_test_a"]);
+  assert.equal(await store.load(playing), null);
 });
 
 test("amigos = se siguen los dos, «visto» y los avisos de pg_notify", { skip }, async () => {
@@ -95,3 +111,24 @@ test("chat: guarda y devuelve en orden; se cierra con un bloqueo o con el ajuste
   await db.delete(follow).where(inArray(follow.userId, [A, B]));
   await db.update(userProfile).set({ preferences: {} }).where(eq(userProfile.userId, B));
 });
+
+test("un invitado carga con su nombre de Better Auth, sin rating y marcado", { skip }, async () => {
+  const store = pgStore();
+  const G = "rt-test-guest", id = newGameId();
+  await db.delete(user).where(eq(user.id, G));
+  await db.insert(user).values({ id: G, name: "Invitado-0042", email: "rt-test-guest@test.invalid", isAnonymous: true });
+  games.push(id);
+  try {
+    await db.insert(game).values({ id, whiteId: G, blackId: A, createdBy: G, base: 600, increment: 0, rated: false, status: "playing" });
+    const loaded = await store.load(id);
+    assert.deepEqual(loaded?.white, { id: G, name: "Invitado-0042", rating: null, provisional: false, guest: true });
+    assert.equal(loaded?.black.name, "rt_test_a");
+    assert.equal(await store.activeGame(G), id); // la partida en juego a la que vuelve
+    await db.update(game).set({ status: "ended" }).where(eq(game.id, id));
+    assert.equal(await store.activeGame(G), null);
+  } finally {
+    await db.delete(game).where(eq(game.id, id));
+    await db.delete(user).where(eq(user.id, G));
+  }
+});
+

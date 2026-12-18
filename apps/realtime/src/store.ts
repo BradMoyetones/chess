@@ -25,8 +25,8 @@ export type StoredChat = { readonly id: number; readonly userId: string; readonl
 
 export interface GameStore {
   load(id: string): Promise<GameRecord | null>;
-  /** Cada jugada se guarda al momento (la partida sobrevive a un reinicio) */
-  saveMove(id: string, uci: string, clock: { white: number; black: number }): Promise<void>;
+  /** Cada jugada se guarda al momento (la partida sobrevive a un reinicio), con el reloj de quien la hizo para el PGN */
+  saveMove(id: string, uci: string, clock: { white: number; black: number }, mover: "white" | "black"): Promise<void>;
   /** Guarda el resultado y, si cuenta para el rating, devuelve los cambios */
   finish(id: string, result: GameState["result"], termination: Termination): Promise<Ratings | null>;
   /** La revancha: misma gente y ritmo, colores cambiados */
@@ -34,6 +34,8 @@ export interface GameStore {
   /** Para el emparejamiento: el rating de la base (nunca el que diga el cliente) y a quién bloqueó */
   ratingOf(userId: string, category: Category): Promise<number>;
   blocksOf(userId: string): Promise<ReadonlySet<string>>;
+  /** La partida en juego de alguien, si tiene una: nadie juega dos a la vez */
+  activeGame(userId: string): Promise<string | null>;
   /** Una partida nueva ya en juego (la crea el emparejamiento) */
   createGame(input: { white: { id: string; name: string }; black: { id: string; name: string }; timeControl: TimeControl; rated: boolean }): Promise<string>;
   /** Canal personal: los amigos (se siguen los dos), que son quienes ven su presencia */
@@ -58,19 +60,25 @@ type MemoryExtras = {
   notify(to: string, notice: Notice): void;
   /** Pares «a|b» con el chat cerrado (pruebas) */
   readonly chatClosed: Set<string>;
+  /** Quién tiene una partida en juego y cuál (pruebas) */
+  readonly busy: Map<string, string>;
 };
 
 export function memoryStore(records: readonly GameRecord[] = []): GameStore & MemoryExtras {
   const games = new Map<string, GameRecord & { result?: string; termination?: string }>(records.map((r) => [r.id, { ...r }]));
   const follows = new Set<string>(), lastSeen = new Map<string, number>();
   const listeners = new Set<(to: string, notice: Notice) => void>();
-  const chats = new Map<string, StoredChat[]>(), chatClosed = new Set<string>();
+  const chats = new Map<string, StoredChat[]>(), chatClosed = new Set<string>(), busy = new Map<string, string>();
   let chatId = 0;
   return {
     games,
     follows,
     lastSeen,
     chatClosed,
+    busy,
+    async activeGame(userId) {
+      return busy.get(userId) ?? null;
+    },
     async chatOf(gameId) {
       return [...(chats.get(gameId) ?? [])];
     },
@@ -104,7 +112,7 @@ export function memoryStore(records: readonly GameRecord[] = []): GameStore & Me
     },
     async finish(id, result, termination) {
       const g = games.get(id);
-      if (g) games.set(id, { ...g, result, termination });
+      if (g) games.set(id, { ...g, outcome: { result, termination, ratings: null } });
       return null;
     },
     async rematch(from) {

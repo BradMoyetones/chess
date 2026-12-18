@@ -14,7 +14,8 @@ const categorySql = sql<Category>`case when ${game.base} + 40 * ${game.increment
 const won = (u: string) => sql`((${game.whiteId} = ${u} and ${game.result} = '1-0') or (${game.blackId} = ${u} and ${game.result} = '0-1'))`;
 const lost = (u: string) => sql`((${game.whiteId} = ${u} and ${game.result} = '0-1') or (${game.blackId} = ${u} and ${game.result} = '1-0'))`;
 
-function where(u: string, f: GameFilter) {
+/** Las partidas terminadas de u (sin las anuladas) que cumplen el filtro: el historial y la exportación a PGN */
+export function where(u: string, f: GameFilter) {
   const parts: (SQL | undefined)[] = [finished(u)];
   if (f.show === "rated") parts.push(eq(game.rated, true));
   if (f.show === "win") parts.push(won(u));
@@ -63,6 +64,12 @@ export type GameRow = {
   fen: string;
   endedAt: Date | null;
 };
+
+/** Cuántas partidas terminadas tiene u (lo que baja /me/export/games.pgn) */
+export async function countGames(u: string) {
+  const [row] = await db.select({ n: count() }).from(game).where(finished(u));
+  return Number(row?.n ?? 0);
+}
 
 /** Una página del historial, lo más reciente primero, y cuántas partidas cumplen el filtro */
 export async function getHistory(u: string, f: GameFilter, page: number, size = PAGE_SIZE) {

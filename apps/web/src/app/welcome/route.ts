@@ -1,4 +1,5 @@
 import { site } from "@/config/site";
+import { isGuest } from "@/features/auth/guest";
 import { getUser } from "@/features/auth/session";
 import { handleProblem } from "@/features/handles/handles";
 import { isCountry } from "@/features/profile/flags";
@@ -12,6 +13,8 @@ export async function GET(req: Request) {
   const to = (path: string) => Response.redirect(new URL(path, site.url), 303);
   const user = await getUser();
   if (!user) return to("/login?next=%2Fplay");
+  // Un invitado se vuelve cuenta solo pasando por Crater ID (ahí se mueven sus partidas), nunca reclamando un nombre aquí
+  if (isGuest(user)) return to("/signup");
   if (await getProfile(user.id)) return to("/play");
 
   const handle = new URL(req.url).searchParams.get("handle") ?? "";

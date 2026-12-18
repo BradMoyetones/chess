@@ -17,6 +17,8 @@ import { ProfileActions } from "@/features/profile/profile-actions";
 import { currentHandleOf, getProfile } from "@/features/profile/profiles";
 import { RatingCards, type TrackCard } from "@/features/profile/rating-cards";
 import { RatingChart } from "@/features/profile/rating-charts";
+import { JsonLd } from "@/features/seo/json-ld";
+import { pageMetadata, profileJsonLd } from "@/features/seo/metadata";
 import { CATEGORIES, parseFilter, provisional, TRACKS, type Track } from "@/features/profile/tracks";
 import { UserAvatar } from "@/features/profile/user-avatar";
 import { AppShell } from "@/features/shell/app-shell";
@@ -28,7 +30,21 @@ import { card } from "@/features/profile/people";
 
 export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Promise<Metadata> {
   const { handle } = await params;
-  return { title: decodeURIComponent(handle) };
+  // Se busca aquí y no solo en la página: los metadatos se resuelven antes de enviar nada, así un perfil que no existe
+  // responde 404 (y el nombre viejo, 307) en vez de 200 con la página de no encontrado
+  const profile = await getProfileByHandle(decodeURIComponent(handle));
+  if (!profile) {
+    const now = await currentHandleOf(decodeURIComponent(handle));
+    if (now) redirect(`/u/${encodeURIComponent(now)}`);
+    notFound();
+  }
+  const bio = profile.bio.replace(/\s+/g, " ").trim();
+  return pageMetadata({
+    path: `/u/${profile.handle}`,
+    title: profile.handle,
+    description: bio.length >= 50 ? bio.slice(0, 160) : `Perfil de ${profile.handle} en Chess: sus partidas, sus ratings en bala, blitz, rápidas y clásicas, y sus puzzles.`,
+    profile: profile.handle,
+  });
 }
 
 const joined = new Intl.DateTimeFormat("es", { month: "short", year: "numeric" });
@@ -97,6 +113,7 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
 
   return (
     <>
+      <JsonLd data={profileJsonLd({ handle: person.handle, name: person.name, image: person.image, bio: person.bio, since: profile.createdAt })} />
       <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
         {/* El punto verde solo lo ven sus amigos: el canal personal no trae la presencia de nadie más */}
         <UserAvatar person={person} className="size-26 text-5xl">

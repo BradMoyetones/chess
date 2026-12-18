@@ -4,12 +4,13 @@
 import { createGame, positionOf, START_FEN, type Color } from "@chess-fw/core";
 import { useGame, useStore } from "@chess-fw/react";
 import { categoryOf, TIME_CONTROLS } from "@chess/contracts";
-import { Bot as BotIcon, Flag, Microscope, RotateCcw, Search, Swords, Undo2, Users, Zap } from "lucide-react";
+import { Bot as BotIcon, Flag, Microscope, RotateCcw, Search, Share2, Swords, Undo2, Users, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { site } from "@/config/site";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
@@ -23,6 +24,9 @@ import { createChallenge } from "@/features/live/actions";
 import { CATEGORY, TimeControlPicker } from "@/features/live/time-control-picker";
 import { usePool } from "@/features/live/use-pool";
 import { OngoingList } from "@/features/live/ongoing-list";
+import { pgnOf } from "@/features/live/pgn";
+import { loadOpenings } from "@/features/openings/opening";
+import { useShare, type ShareSource } from "@/features/share/share-dialog";
 import type { Ongoing } from "@/features/live/ongoing";
 import { FriendList } from "@/features/social/friend-list";
 import type { FriendInfo } from "@/features/social/friends";
@@ -32,6 +36,7 @@ import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { BotAvatar } from "./bot-avatar";
 import { BOTS, botOf, type Bot } from "./bots";
+import { authClient } from "@/features/auth/auth-client";
 
 const SIDES = { white: "Blancas", random: "Al azar", black: "Negras" } as const;
 const MODES = { quick: "Partida rápida", bots: "Bots", friend: "Con un amigo" } as const;
@@ -42,12 +47,13 @@ type Pane = "new" | "friends" | "ongoing";
 const PANES = [["new", "Nueva partida"], ["friends", "Amigos"], ["ongoing", "En curso"]] as const;
 
 /** `initialMode`: el de ?mode= en la URL, si es uno de MODES. `friends` y `ongoing`: para las pestañas Amigos y En curso
- *  (null sin sesión) */
-export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: string; signedIn: boolean; initialMode?: string; friends: readonly FriendInfo[] | null; ongoing: readonly Ongoing[] | null }) {
+ *  (null sin sesión). `guest`: la sesión es de un invitado (7.11): juega en línea, solo sin rating. `needsHandle`: una
+ *  cuenta que aún no eligió nombre */
+export function PlayView({ me, signedIn, guest = false, needsHandle = false, initialMode, friends, ongoing }: { me: string; signedIn: boolean; guest?: boolean; needsHandle?: boolean; initialMode?: string; friends: readonly FriendInfo[] | null; ongoing: readonly Ongoing[] | null }) {
   const [pane, setPane] = useState<Pane>("new");
   const { prefs } = usePreferences();
   const router = useRouter();
-  const [mode, setMode] = useState<keyof typeof MODES>(initialMode && Object.hasOwn(MODES, initialMode) ? (initialMode as keyof typeof MODES) : signedIn ? "quick" : "bots");
+  const [mode, setMode] = useState<keyof typeof MODES>(initialMode && Object.hasOwn(MODES, initialMode) ? (initialMode as keyof typeof MODES) : signedIn || guest ? "quick" : "bots");
   const pool = usePool();
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -57,9 +63,19 @@ export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: 
   }, [pool.status]);
   const waited = pool.status === "waiting" ? Math.floor((Date.now() - pool.since) / 1000) : 0;
   const [tc, setTc] = useState(4); // 10 min, el de por defecto de chess.com
-  const [rated, setRated] = useState(true);
+  const [ratedChoice, setRated] = useState(true);
+  const rated = signedIn && ratedChoice; // sin cuenta, nunca con rating
   const [creating, startCreating] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+  /** Sin sesión: primero entra como invitado (crea su sesión) y después sigue con lo que pidió */
+  const asGuest = (then: () => unknown) =>
+    startCreating(async () => {
+      setProblem(null);
+      const { error } = await authClient.signIn.anonymous();
+      if (error) return setProblem("No pudimos entrar como invitado. Prueba de nuevo en unos segundos.");
+      router.refresh(); // la barra lateral pasa a mostrar al invitado
+      await then();
+    });
   const challenge = () =>
     startCreating(async () => {
       const r = await createChallenge({ ...TIME_CONTROLS[tc]!, color: side, rated });
@@ -96,8 +112,16 @@ export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: 
           {...inBar(
             pane !== "new" ? null : mode === "bots" ? (
               <button type="button" className={btn.big} onClick={() => start()}>Jugar</button>
-            ) : !signedIn ? (
-              <Link href="/login?next=/play" className={btn.big}>Entrar para jugar</Link>
+            ) : needsHandle ? (
+              <Link href="/signup" className={btn.big}>Elige tu nombre para jugar</Link>
+            ) : !signedIn && !guest ? (
+              <div className="flex flex-col gap-2">
+                <button type="button" className={btn.big} disabled={creating}
+                  onClick={() => asGuest(() => (mode === "quick" ? pool.join(TIME_CONTROLS[tc]!, false) : createChallenge({ ...TIME_CONTROLS[tc]!, color: side, rated: false }).then((r) => ("error" in r ? setProblem(r.error) : router.push(`/game/${r.id}`)))))}>
+                  {mode === "quick" ? "Jugar como invitado" : "Crear reto como invitado"}
+                </button>
+                <Link href="/login?next=/play" className={btn.outline}>Entrar con Crater ID</Link>
+              </div>
             ) : mode === "quick" ? (
               pool.status === "idle" ? (
                 <button type="button" className={btn.big} onClick={() => void pool.join(TIME_CONTROLS[tc]!, rated)}>Buscar partida</button>
@@ -153,11 +177,18 @@ export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: 
               )}
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-sm font-medium">Con rating</p>
-                  <p className="text-sm text-muted-foreground">Cuenta para tu rating de {CATEGORY[categoryOf(TIME_CONTROLS[tc]!)].toLowerCase()}.</p>
+                  <p className={`text-sm font-medium ${signedIn ? "" : "text-muted-foreground"}`}>Con rating</p>
+                  <p className="text-sm text-muted-foreground">
+                    {signedIn ? `Cuenta para tu rating de ${CATEGORY[categoryOf(TIME_CONTROLS[tc]!)].toLowerCase()}.` : "Las partidas como invitado no cuentan para el rating. Entra con Crater ID para tener el tuyo."}
+                  </p>
                 </div>
-                <Switch checked={rated} onChange={setRated} label="Con rating" />
+                <Switch checked={rated} onChange={setRated} label="Con rating" disabled={!signedIn} />
               </div>
+              {!signedIn && (
+                <p className="text-sm text-muted-foreground">
+                  Juegas como {guest ? <b className="font-semibold text-foreground">{me}</b> : "invitado"}, sin registrarte. Si después creas tu cuenta, tus partidas pasan a ella.
+                </p>
+              )}
               {mode === "friend" ? (
                 <p className="text-sm text-muted-foreground">Te damos un enlace para compartir; la partida empieza cuando lo acepten.</p>
               ) : pool.status !== "idle" ? (
@@ -264,8 +295,32 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
   const orientation: Color = prefs.whiteOnBottom ? "white" : color;
   const botBar = <PlayerBar name={bot.name} rating={bot.rating} avatar={<BotAvatar name={bot.name} />} color={theirs} material={viewed.material} pieceSet={prefs.pieceSet} detail={playing && live.turn === theirs ? "Pensando…" : undefined} />;
   const meBar = <PlayerBar name={me} avatar={<InitialAvatar name={me} />} color={color} material={viewed.material} pieceSet={prefs.pieceSet} active={playing && live.turn === color} />;
+  // Compartir: sin página propia, el PGN se arma aquí (sin relojes: contra un bot no hay reloj)
+  const [startedAt] = useState(() => new Date());
+  const source = useMemo<ShareSource>(() => ({
+    title: "Compartir partida",
+    link: null,
+    pgn: async () =>
+      pgnOf(tree, {
+        event: `Contra ${bot.name}`,
+        site: site.url,
+        startedAt,
+        white: color === "white" ? me : bot.name,
+        black: color === "white" ? bot.name : me,
+        result: status.kind === "ended" ? status.result : "*",
+        termination: status.kind === "ended" ? status.termination : null,
+      }, await loadOpenings()),
+    clocks: false,
+    fen: viewed.fen,
+    pieces: viewed.pieces,
+    lastMove: viewed.lastMove,
+    orientation,
+    name: "chess_bot",
+  }), [tree, status, viewed, orientation, bot.name, color, me, startedAt]);
+  const { share, dialog: shareDialog } = useShare(source);
 
   return (
+    <>
     <GameLayout
       outside={prefs.coordinates === "outside"}
       top={orientation === color ? botBar : meBar}
@@ -295,8 +350,9 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
                 ) : (
                   <>
                     <Button size="lg" className="flex-1" onClick={onRematch}><RotateCcw aria-hidden /> Revancha</Button>
-                    <Button variant="secondary" size="lg" className="flex-1" onClick={onSetup}><BotIcon aria-hidden /> Otro bot</Button>
                     <Button variant="secondary" size="lg" className="flex-1" onClick={() => router.push(`/analysis?pgn=${encodeURIComponent(game.pgn())}`)}><Microscope aria-hidden /> Analizar</Button>
+                    <BarIcon label="Compartir" icon={Share2} className="flex-none" onClick={share} />
+                    <BarIcon label="Otro bot" icon={BotIcon} className="flex-none" onClick={onSetup} />
                   </>
                 )}
               </BarRow>
@@ -326,8 +382,9 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
               ) : (
                 <div className="flex gap-2">
                   <button type="button" className={`${btn.primary} flex-1`} onClick={onRematch}><RotateCcw className="size-4" aria-hidden /> Revancha</button>
-                  <button type="button" className={`${btn.ghost} flex-1`} onClick={onSetup}>Otro bot</button>
                   <button type="button" className={`${btn.ghost} flex-1`} onClick={() => router.push(`/analysis?pgn=${encodeURIComponent(game.pgn())}`)}>Analizar</button>
+                  <button type="button" className={`${btn.ghost} flex-1`} onClick={share}>Compartir</button>
+                  <button type="button" aria-label="Otro bot" title="Otro bot" className={`${btn.ghost} w-10 px-0`} onClick={onSetup}><BotIcon className="size-4" aria-hidden /></button>
                 </div>
               )}
             </>
@@ -343,5 +400,7 @@ function Round({ bot, color, me, onRematch, onSetup }: { bot: Bot; color: Color;
         </Panel>
       }
     />
+    {shareDialog}
+    </>
   );
 }

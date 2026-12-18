@@ -40,3 +40,6 @@ export const listDocs = cache(async (): Promise<DocMeta[]> => {
   const docs = await Promise.all((await slugs()).map(async (s) => (await getDoc(s))!.meta));
   return docs.sort((a, b) => a.order - b.order);
 });
+
+/** La ruta de un documento: el primero vive en /docs */
+export const docPath = async (slug: string) => ((await listDocs())[0]!.slug === slug ? "/docs" : `/docs/${slug}`);

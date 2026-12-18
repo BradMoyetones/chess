@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/features/seo/metadata";
+import { PAGES } from "@/features/seo/pages";
 import { Suspense } from "react";
 import { getUser } from "@/features/auth/session";
 import { getProfile } from "@/features/profile/profiles";
@@ -8,7 +9,7 @@ import { getPreferences } from "@/features/preferences/get";
 import { PreferencesProvider } from "@/features/preferences/provider";
 import { AppShell } from "@/features/shell/app-shell";
 
-export const metadata: Metadata = { title: "Puzzles", description: "Puzzles de la base abierta de Lichess, elegidos según tu rating." };
+export const metadata = pageMetadata(PAGES.puzzles);
 
 const GUEST_RATING = 1500;
 

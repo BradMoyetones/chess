@@ -5,12 +5,13 @@
 import type { Color, Game } from "@chess-fw/core";
 import { categoryOf, FIRST_MOVE_SECONDS } from "@chess/contracts";
 import { Clock, useStore } from "@chess-fw/react";
-import { Flag, Handshake, Hourglass, Microscope, Plus, RotateCcw, Swords, Timer, X, Zap } from "lucide-react";
+import { Flag, Handshake, Hourglass, Microscope, Plus, RotateCcw, Share2, Swords, Timer, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { site } from "@/config/site";
 import { ChessBoard } from "@/features/board/chess-board";
 import { endBadges } from "@/features/board/end-badges";
 import { MoveList } from "@/features/board/move-list";
@@ -23,6 +24,7 @@ import { ago } from "@/features/notifications/format";
 import { usePreferences } from "@/features/preferences/provider";
 import { BarIcon, BarNav, BarNotice, BarRow, BarSeparator, usePhoneLayout } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
+import { useShare, type ShareSource } from "@/features/share/share-dialog";
 import { btn, Panel } from "@/features/shell/panel";
 import { playSound } from "@/features/sound/sounds";
 import { ChatFeed, ChatMenu, mmss, useNow, WatcherList } from "./game-chat";
@@ -149,6 +151,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
     return (
       <PlayerBar
         name={p.name}
+        guest={p.guest}
         country={people[p.id]?.country}
         {...(rating !== undefined ? { rating } : {})}
         avatar={<UserAvatar person={people[p.id] ?? { handle: p.name, image: null }} />}
@@ -165,8 +168,24 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
   const theirOffer = info.drawOffer && info.drawOffer !== you;
   const theirRematch = info.rematchOffer && info.rematchOffer !== you;
   const rival = info[other(you ?? "white")].name;
+  // La cuenta del rival se eliminó (7.9): no hay a quién ofrecer la revancha
+  const gone = !info[other(you ?? "white")].id;
   const analysis = `/analysis?pgn=${encodeURIComponent(game.pgn())}`;
   const rematch = () => send({ type: "rematch", action: theirRematch ? "accept" : "offer" });
+  // Compartir, con la partida terminada: el PGN lo arma el servidor (/game/[id]/pgn), con relojes y apertura
+  const source = useMemo<ShareSource>(() => ({
+    title: "Compartir partida",
+    link: new URL(`/game/${info.id}`, site.url).href,
+    pgn: (clocks) => fetch(`/game/${info.id}/pgn${clocks ? "" : "?clocks=0"}`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))),
+    clocks: true,
+    fen: viewed.fen,
+    pieces: viewed.pieces,
+    lastMove: viewed.lastMove,
+    orientation,
+    name: `chess_${info.id}`,
+  }), [info.id, viewed, orientation]);
+  const { share, dialog: shareDialog } = useShare(source);
+  const shareIcon = <BarIcon label="Compartir" icon={Share2} className="flex-none" onClick={share} />;
 
   // La barra del teléfono (game-bar.tsx): una línea de aviso cuando hace falta y una fila según el estado
   const notice = info.error ? (
@@ -187,7 +206,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
   ) : null;
   const nav = (first?: boolean) => <BarNav onNavigate={(to) => game.navigate(to)} first={first} behind={path !== livePath} />;
   const row = !you ? (
-    nav(true)
+    <>{nav(true)}{status.kind === "ended" && <><BarSeparator />{shareIcon}</>}</>
   ) : playing && resigning ? (
     <>
       <p className="flex-1 ps-1 font-semibold">¿Rendirte?</p>
@@ -209,15 +228,17 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
     </>
   ) : (
     <>
-      <Button size="lg" className="flex-1" disabled={info.rematchOffer === you} onClick={rematch}>
+      <Button size="lg" className="flex-1" disabled={gone || info.rematchOffer === you} onClick={rematch}>
         <RotateCcw aria-hidden /> {theirRematch ? "Aceptar" : info.rematchOffer === you ? "Ofrecida" : "Revancha"}
       </Button>
-      <Link href="/play" aria-label="Nueva partida" className={buttonVariants({ variant: "secondary", size: "lg", className: "flex-1" })}><Plus aria-hidden /> Nueva</Link>
       <Link href={analysis} className={buttonVariants({ variant: "secondary", size: "lg", className: "flex-1" })}><Microscope aria-hidden /> Analizar</Link>
+      {shareIcon}
+      <Link href="/play" aria-label="Nueva partida" title="Nueva partida" className={buttonVariants({ variant: "secondary", size: "icon-lg" })}><Plus className="size-5" aria-hidden /></Link>
     </>
   );
 
   return (
+    <>
     <GameLayout
       outside={prefs.coordinates === "outside"}
       top={bar(other(orientation))}
@@ -233,13 +254,15 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
       panel={
         <Panel
           icon={Swords}
-          title={`${tcLabel(info.timeControl)} · ${info.rated ? "Con rating" : "Amistosa"}`}
+          title={`${tcLabel(info.timeControl)} · ${info.rated ? "Con rating" : "Sin rating"}`}
           bar={<>{notice}<BarRow>{row}</BarRow></>}
           inline={you && status.kind === "ended" ? <NavControls onNavigate={(to) => game.navigate(to)} /> : undefined}
           footer={
             <>
               <NavControls onNavigate={(to) => game.navigate(to)} />
-              {!you ? null : playing && resigning ? (
+              {!you ? (
+                status.kind === "ended" && <button type="button" className={btn.ghost} onClick={share}><Share2 className="size-4" aria-hidden /> Compartir</button>
+              ) : playing && resigning ? (
                 <div role="group" aria-label="¿Rendirte?" className="flex items-center gap-2">
                   <p className="flex-1 text-sm font-medium">¿Rendirte?</p>
                   <button type="button" className={btn.ghost} onClick={() => setResigning(false)}>Cancelar</button>
@@ -260,11 +283,12 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <button type="button" className={`${btn.primary} flex-1`} disabled={info.rematchOffer === you} onClick={rematch}>
+                  <button type="button" className={`${btn.primary} flex-1`} disabled={gone || info.rematchOffer === you} onClick={rematch}>
                     <RotateCcw className="size-4" aria-hidden /> {theirRematch ? "Aceptar revancha" : info.rematchOffer === you ? "Revancha ofrecida" : "Revancha"}
                   </button>
-                  <Link href="/play" className={`${btn.ghost} flex-1`}>Nueva partida</Link>
                   <Link href={analysis} className={`${btn.ghost} flex-1`}>Analizar</Link>
+                  <button type="button" className={`${btn.ghost} flex-1`} onClick={share}>Compartir</button>
+                  <Link href="/play" aria-label="Nueva partida" title="Nueva partida" className={`${btn.ghost} w-10 px-0`}><Plus className="size-4" aria-hidden /></Link>
                 </div>
               )}
             </>
@@ -282,6 +306,14 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
             <div role="status" className="border-b border-(--border) p-4 text-center">
               <p className="text-xl font-extrabold tracking-[-0.02em]">{you ? ended : `${status.kind === "ended" && status.result}`}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">{status.kind === "ended" && status.result}</p>
+            </div>
+          )}
+          {you && info[you].guest && status.kind === "ended" && (
+            // El invitado guarda la partida creando su cuenta: al volver de Crater ID pasa a ella (7.11)
+            <div className="m-3 mb-0 flex flex-col items-start gap-2 rounded-[14px] bg-(--card-muted) p-3.5">
+              <p className="text-[15px] font-bold">Guarda esta partida</p>
+              <p className="text-sm text-muted-foreground">Crea tu cuenta con Crater ID: esta y tus otras partidas pasan a ella, y empiezas a tener rating.</p>
+              <Link href="/signup" className={`${btn.primary} h-8 rounded-lg px-3 text-[13px]`}>Crear cuenta</Link>
             </div>
           )}
           {!phone && playing && theirOffer && (
@@ -306,7 +338,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
                   </TabsTrigger>
                   <TabsTrigger value="watchers" className="flex-none px-3 font-semibold">Espectadores {count(info.watchers.length)}</TabsTrigger>
                 </TabsList>
-                {tab === "chat" && <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />}
+                {tab === "chat" && !(you && info[you].guest) && <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />}
               </div>
               <TabsContent value="moves" className="min-h-0 flex-1 overflow-y-auto text-base">
                 <MoveList root={tree} livePath={livePath} path={path} onSelect={(p) => game.navigate(p)} />
@@ -336,7 +368,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
                     </TabsTrigger>
                     <TabsTrigger value="watchers" className="flex-none px-3 font-semibold">Espectadores {count(info.watchers.length)}</TabsTrigger>
                   </TabsList>
-                  <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />
+                  {!(you && info[you].guest) && <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />}
                 </div>
                 <TabsContent value="chat" className="min-h-0 flex-1 text-base">
                   <ChatFeed info={chatInfo} people={people} send={send} muted={muted} />
@@ -350,6 +382,8 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
         ) : undefined
       }
     />
+    {shareDialog}
+    </>
   );
 }
 
@@ -366,7 +400,7 @@ function GameCard({ info, startedAt }: { info: LiveInfo; startedAt: number }) {
         <Icon className="size-[18px] text-muted-foreground" aria-hidden />
         {CATEGORY[category]} {info.timeControl.base / 60}+{info.timeControl.increment}
         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${info.rated ? "bg-[#779556]/15 text-[#4f6a37] dark:text-[#a9c98d]" : "bg-foreground/[0.07] text-muted-foreground"}`}>
-          {info.rated ? "Con rating" : "Amistosa"}
+          {info.rated ? "Con rating" : "Sin rating"}
         </span>
       </p>
       <p className="mt-1.5 text-sm text-muted-foreground">

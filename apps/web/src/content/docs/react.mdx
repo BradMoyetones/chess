@@ -30,5 +30,5 @@ export function Play() {
 
 - `useGame(create)`: crea el store una vez y lo libera al desmontar.
 - `useStore(store, selector)`: `useSyncExternalStore` con selector.
-- `<Board>`: el tablero de `@chess-fw/board`; con `store` lo sigue solo, y cualquier opción del tablero va como prop.
+- `<Board>`: el tablero de `@chess-fw/board`; con `store` lo sigue solo, y cualquier opción del tablero va como prop. Con `ref` da el tablero (`board.dragNew`, por ejemplo).
 - `<Clock>`: escribe su texto en cada cuadro sin pasar por React.
