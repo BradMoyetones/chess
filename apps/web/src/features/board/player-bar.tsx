@@ -32,10 +32,11 @@ export function PlayerBar({ name, guest, country, rating, avatar, color, materia
       {avatar}
       <div className="flex min-w-0 flex-col justify-center">
         <p className="flex items-baseline gap-1.5 truncate text-sm leading-tight font-semibold">
-          {name}
-          {guest && <Badge variant="secondary" className="self-center">Invitado</Badge>}
-          <Flag country={country} className="self-center" />
-          {rating !== undefined && <span className="font-normal text-muted-foreground">({rating})</span>}
+          {/* A 360 con el reloj al lado: se acorta el nombre, nunca la etiqueta ni el rating */}
+          <span className="min-w-0 truncate">{name}</span>
+          {guest && <Badge variant="secondary" className="shrink-0 self-center">Invitado</Badge>}
+          <Flag country={country} className="shrink-0 self-center" />
+          {rating !== undefined && <span className="shrink-0 font-normal text-muted-foreground">({rating})</span>}
         </p>
         {up && (up.roles.length > 0 || up.points > 0) && (
           <p className="flex h-4 items-center">

@@ -96,7 +96,7 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/u/[handle]">, 
   const cards: TrackCard[] = (Object.keys(TRACKS) as Track[]).map((t) => {
     if (t === "puzzles") return { track: t, rating: current.puzzles, provisional: false, points: history.puzzles };
     const r = current.rows.find((x) => x.category === t);
-    return { track: t, rating: r ? Math.round(r.rating) : null, provisional: !!r && provisional(r.deviation), points: history[t] };
+    return { track: t, rating: r ? Math.round(r.rating) : null, provisional: !!r && provisional(r), points: history[t] };
   });
   // Estadísticas abre en el ritmo que más juega
   const main = (Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[]).reduce((a, b) => ((records.by[b]?.total ?? 0) > (records.by[a]?.total ?? 0) ? b : a), "blitz");

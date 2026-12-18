@@ -47,8 +47,17 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
   // Retomar tras un reinicio: las jugadas, el reloj donde iba y, si ya terminó, su final (antes de escuchar `end`)
   for (const uci of record.moves) game.move(uci);
   const restored = game.getSnapshot();
+  // Terminada: el reloj queda quieto como quedó (si no, al recargarla seguiría corriendo hasta 0); por tiempo, el del que perdió en 0
+  const ended = record.outcome;
+  const flagged = ended?.termination === "timeout" && ended.result !== "1/2-1/2" ? (ended.result === "1-0" ? "black" : "white") : null;
   if (record.clock && restored.clock && restored.live.ply - lineTo(restored.tree, "")[0]!.ply >= 2)
-    game.setClock({ ...restored.clock, white: record.clock.white, black: record.clock.black, running: restored.live.turn, since: record.clock.at });
+    game.setClock({
+      ...restored.clock,
+      white: flagged === "white" ? 0 : record.clock.white,
+      black: flagged === "black" ? 0 : record.clock.black,
+      running: ended ? null : restored.live.turn,
+      since: record.clock.at,
+    });
   if (record.outcome) game.end(record.outcome.result, record.outcome.termination);
 
   const conns = new Map<Conn, Color | null>();

@@ -5,8 +5,8 @@ export const CATEGORIES = { bullet: "Bala", blitz: "Blitz", rapid: "Rápida", cl
 /** Un ritmo o los puzzles: las tarjetas y la curva del perfil */
 export type Track = Category | "puzzles";
 export const TRACKS = { ...CATEGORIES, puzzles: "Puzzles" } as const satisfies Record<Track, string>;
-/** Provisional mientras la desviación sea alta (lichess: RD ≥ 110) */
-export const provisional = (deviation: number) => deviation >= 110;
+/** Provisional mientras la desviación de hoy sea alta (RD ≥ 110, con el aumento por inactividad) */
+export { isProvisional as provisional } from "@chess/contracts";
 
 /** Los botones de Partidas: todas, con rating o por resultado (uno a la vez, como lichess) */
 export const SHOW = { all: "Todas", rated: "Con rating", win: "Victorias", loss: "Derrotas", draw: "Tablas" } as const;

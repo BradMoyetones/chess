@@ -38,7 +38,7 @@ export function Row({ title, description, children, stack }: { title: string; de
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
-      className="relative h-6 w-11 rounded-full after:absolute after:-inset-1.5 bg-(--border) transition-colors disabled:opacity-50 aria-checked:bg-[#16a34a]">
+      className="relative h-6 w-11 shrink-0 rounded-full after:absolute after:-inset-1.5 bg-(--border) transition-colors disabled:opacity-50 aria-checked:bg-[#16a34a]">
       <span className={cn("absolute top-0.5 start-0.5 size-5 rounded-full bg-white shadow transition-transform", checked && "translate-x-5 rtl:-translate-x-5")} />
     </button>
   );

@@ -53,12 +53,12 @@ async function Board({ searchParams }: Pick<PageProps<"/leaderboard">, "searchPa
                 <Flag country={people.get(r.userId)?.country} />
               </Link>
               <span className="text-xs text-muted-foreground">{r.games} {r.games === 1 ? "partida" : "partidas"}</span>
-              <span className="w-16 text-end text-lg font-extrabold tabular-nums">{Math.round(r.rating)}{provisional(r.deviation) ? "?" : ""}</span>
+              <span className="w-16 text-end text-lg font-extrabold tabular-nums">{Math.round(r.rating)}{provisional(r) ? "?" : ""}</span>
             </li>
           ))}
         </ol>
       )}
-      <p className="mt-4 text-xs text-muted-foreground">«?» = rating provisional (pocas partidas todavía).</p>
+      <p className="mt-4 text-xs text-muted-foreground">«?» = rating provisional: pocas partidas todavía o meses sin jugar.</p>
     </>
   );
 }

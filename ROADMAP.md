@@ -471,7 +471,11 @@ Cierre de la fase, propuesto el 2026-12-15 (sección «Cierre» del artifact). L
    - **Traspaso:** `onLinkAccount` → `moveGuest` mueve asientos, retos, chat y reportes en una transacción, salvo la partida contra la misma cuenta. Los invitados sin cuenta se quedan, sin limpieza (decidido por Brad).
    - **Una partida a la vez** (para todos): la cola devuelve a la partida en juego, una sola búsqueda por persona, retos y revancha bloqueados con una en juego (dentro del mismo UPDATE al aceptar). «Partida en juego» en la barra lateral y una franja en el teléfono para volver.
    - **Sala:** `realtime` suelta de memoria la partida terminada cuando ya nadie la mira; la siguiente visita la carga de la base con los dueños al día.
-12. **7.12 Cierre:** RD por inactividad (Glicko-2) · revisión a 360, 768 y 1440 en claro y oscuro, incluidas las páginas con sesión · prueba real con dos cuentas y un invitado · cada enlace compartido probado en WhatsApp, X y Discord · changeset y novedades.
+12. **7.12 Cierre:**
+   - **RD por inactividad (hecho):** `currentDeviation` en `@chess/contracts` suma σ² por cada periodo sin jugar (0,21436 por día, como lichess) al leer el rating: perfil, clasificación, imagen del perfil, carga de la partida y cálculo al terminar. Con RD 45–60 se vuelve provisional a los cinco o seis meses. Sin migración.
+   - **Revisión a 360, 768 y 1440 en claro y oscuro (hecha):** público, Ajustes, Amigos, avisos, perfil, partida en juego y terminada (cuenta e invitado). Arreglado: el reloj de una terminada recargada seguía corriendo hasta 0, los botones de la portada no cabían a 360, la etiqueta «Invitado» se cortaba, el `Switch` se aplastaba y la franja «Partida en juego» se cortaba.
+   - **Prueba real con dos cuentas y un invitado, y enlaces en WhatsApp, X y Discord:** las confirma Brad en producción.
+   - **Changeset y novedades:** nada nuevo; la 7.12 no toca paquetes publicados y la 4.2.0 ya salió con su entrada.
 
 Decidido con Brad (2026-12-15, sección «Decidido» del artifact): logo el tablero de cuatro (versión 3); la cuenta se elimina al momento (sin días de gracia); el nombre de una cuenta eliminada queda libre; aperturas con la lista CC0 de Lichess (eco.json se descartó: mezcla fuentes y nombres interpolados, licencia de origen poco clara); la revisión de partida entra como 7.8.
 

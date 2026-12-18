@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isProvisional, NEW_PLAYER, update } from "./glicko.ts";
+import { NEW_PLAYER, update } from "./glicko.ts";
 
 test("reproduce el ejemplo del paper de Glickman (tau 0,5)", () => {
   const r = update({ rating: 1500, deviation: 200, volatility: 0.06 }, [
@@ -20,7 +20,7 @@ test("dos jugadores nuevos: el que gana sube lo que el otro baja y la desviació
   assert.ok(win.rating > 1500 && loss.rating < 1500);
   assert.equal(Math.round(win.rating - 1500), Math.round(1500 - loss.rating));
   assert.ok(win.deviation < 500 && win.deviation >= 45);
-  assert.ok(isProvisional(win));
+  assert.ok(win.deviation >= 110); // sigue provisional tras una partida
   const draw = update(NEW_PLAYER, [{ opponent: NEW_PLAYER, score: 0.5 }]);
   assert.equal(Math.round(draw.rating), 1500);
 });

@@ -40,8 +40,10 @@ const ghostBtn = "flex h-11 shrink-0 items-center rounded-xl px-4 text-[15px] fo
 function Actions({ solid }: { solid?: boolean }) {
   return (
     <div className={`flex items-center gap-1 rounded-2xl p-1.5 shadow-(--glass-shadow) ring-1 ring-black/6 dark:ring-white/10 ${solid ? "bg-background" : "bg-(--glass) backdrop-blur-xl"}`}>
+      {/* En un teléfono de 360 los dos no caben con la etiqueta larga */}
       <Link href="/puzzles" className={ghostBtn}>
-        Resolver puzzles
+        <span className="sm:hidden">Puzzles</span>
+        <span className="max-sm:hidden">Resolver puzzles</span>
       </Link>
       <Link href="/play" className={primaryBtn}>
         Jugar contra un bot <ArrowRight className="size-4" />

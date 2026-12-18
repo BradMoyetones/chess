@@ -132,3 +132,19 @@ test("un invitado carga con su nombre de Better Auth, sin rating y marcado", { s
   }
 });
 
+
+test("quien lleva meses sin jugar sale provisional y su rating se mueve más (RD por inactividad)", { skip }, async () => {
+  const store = pgStore();
+  const id = newGameId();
+  games.push(id);
+  const old = new Date(Date.now() - 300 * 86_400_000);
+  await db.insert(rating).values([
+    { userId: A, category: "rapid", rating: 1700, deviation: 60, volatility: 0.09, games: 40, updatedAt: old },
+    { userId: B, category: "rapid", rating: 1700, deviation: 60, volatility: 0.09, games: 40 },
+  ]);
+  await db.insert(game).values({ id, whiteId: A, blackId: B, createdBy: A, base: 600, increment: 0, rated: true, status: "playing" });
+  const loaded = await store.load(id);
+  assert.deepEqual([loaded?.white.provisional, loaded?.black.provisional], [true, false]);
+  const ratings = await store.finish(id, "1-0", "resign");
+  assert.ok(ratings && ratings.white.after - 1700 > 1700 - ratings.black.after, JSON.stringify(ratings));
+});
