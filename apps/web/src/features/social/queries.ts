@@ -14,7 +14,7 @@ export const getProfileByHandle = cache(async (handle: string) => {
 /** Los mejores de una categoría; los provisionales también, marcados (con pocos jugadores no quedaría nadie) */
 export async function getLeaderboard(category: Category, limit = 50) {
   return db
-    .select({ userId: rating.userId, handle: userProfile.handle, rating: rating.rating, deviation: rating.deviation, games: rating.games })
+    .select({ userId: rating.userId, handle: userProfile.handle, rating: rating.rating, deviation: rating.deviation, volatility: rating.volatility, updatedAt: rating.updatedAt, games: rating.games })
     .from(rating)
     .innerJoin(userProfile, eq(userProfile.userId, rating.userId))
     .where(eq(rating.category, category))

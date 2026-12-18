@@ -1,9 +1,9 @@
 // Las partidas en Postgres (tablas game y rating de @chess/db). Cada jugada se guarda al momento; al terminar, resultado
 // y ratings van en una sola transacción, con la fila de la partida bloqueada para que un final no se cuente dos veces.
-import { categoryOf, INBOX_CHANNEL, inboxPayload, newGameId } from "@chess/contracts";
+import { categoryOf, currentDeviation, INBOX_CHANNEL, inboxPayload, isProvisional, newGameId } from "@chess/contracts";
 import { block, db, follow, game, gameChat, listen, rating, user, userProfile } from "@chess/db";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
-import { isProvisional, NEW_PLAYER, update, type Glicko } from "./glicko.ts";
+import { NEW_PLAYER, update, type Glicko } from "./glicko.ts";
 import type { GameRecord, GameStore, Player, Ratings, Termination } from "./store.ts";
 
 export function pgStore(): GameStore {
@@ -23,11 +23,11 @@ export function pgStore(): GameStore {
       const player = (userId: string | null, before: number | null): Player => {
         // id vacío: no coincide con nadie, así nadie juega por ese asiento ni recibe su revancha
         if (!userId) return { id: "", name: "Cuenta eliminada", rating: before, provisional: false };
-        const r: Glicko = ratings.find((x) => x.userId === userId) ?? NEW_PLAYER;
+        const row = ratings.find((x) => x.userId === userId), r: Glicko = row ?? NEW_PLAYER;
         // Una partida terminada muestra el rating con el que se jugó
         const p = profiles.find((x) => x.userId === userId);
         if (p?.guest) return { id: userId, name: p.name, rating: null, provisional: false, guest: true };
-        return { id: userId, name: p?.handle ?? "—", rating: before ?? Math.round(r.rating), provisional: isProvisional(r) };
+        return { id: userId, name: p?.handle ?? "—", rating: before ?? Math.round(r.rating), provisional: row ? isProvisional(row) : true };
       };
       return {
         id,
@@ -73,8 +73,9 @@ export function pgStore(): GameStore {
         if (g.rated && termination !== "abort" && result !== "*") {
           const category = categoryOf({ base: g.base, increment: g.increment });
           const rows = await tx.select().from(rating).where(and(inArray(rating.userId, [g.whiteId, g.blackId]), eq(rating.category, category))).for("update");
-          const w: Glicko = rows.find((r) => r.userId === g.whiteId) ?? NEW_PLAYER;
-          const b: Glicko = rows.find((r) => r.userId === g.blackId) ?? NEW_PLAYER;
+          // La desviación de hoy, no la guardada: quien estuvo meses sin jugar mueve más su rating (Glicko-2, como lichess)
+          const today = (r: (typeof rows)[number] | undefined): Glicko => (r ? { ...r, deviation: currentDeviation(r) } : NEW_PLAYER);
+          const w = today(rows.find((r) => r.userId === g.whiteId)), b = today(rows.find((r) => r.userId === g.blackId));
           const score = result === "1-0" ? 1 : result === "0-1" ? 0 : 0.5;
           const w2 = update(w, [{ opponent: b, score }]), b2 = update(b, [{ opponent: w, score: 1 - score }]);
           for (const [userId, next] of [[g.whiteId, w2], [g.blackId, b2]] as const)

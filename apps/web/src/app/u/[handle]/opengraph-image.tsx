@@ -17,7 +17,7 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
   const [games, current] = await Promise.all([countGames(profile.userId), getCurrentRatings(profile.userId)]);
   const rating = (t: "bullet" | "blitz" | "rapid") => {
     const r = current.rows.find((x) => x.category === t);
-    return r ? `${Math.round(r.rating)}${provisional(r.deviation) ? "?" : ""}` : "—";
+    return r ? `${Math.round(r.rating)}${provisional(r) ? "?" : ""}` : "—";
   };
   return profileImage({
     person,

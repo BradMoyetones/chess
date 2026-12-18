@@ -1,6 +1,6 @@
 // Glicko-2 (Glickman, «Example of the Glicko-2 system», 2013), con los parámetros de lichess: empieza en 1500 ± 500,
 // volatilidad 0,09, tau 0,75 y la desviación entre 45 y 500. Se actualiza tras cada partida (un periodo = una partida).
-// shortcut: sin el aumento de la desviación por inactividad que aplica lichess; añadirlo cuando haya jugadores inactivos.
+// El aumento de la desviación por inactividad se aplica antes, al leer (`currentDeviation` de contracts).
 export interface Glicko {
   readonly rating: number;
   readonly deviation: number;
@@ -8,8 +8,6 @@ export interface Glicko {
 }
 
 export const NEW_PLAYER: Glicko = { rating: 1500, deviation: 500, volatility: 0.09 };
-/** Provisional mientras la desviación sea alta (lichess: RD ≥ 110) */
-export const isProvisional = (g: Glicko) => g.deviation >= 110;
 
 const SCALE = 173.7178;
 const g = (phi: number) => 1 / Math.sqrt(1 + (3 * phi * phi) / (Math.PI * Math.PI));
