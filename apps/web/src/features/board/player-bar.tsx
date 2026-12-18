@@ -6,9 +6,12 @@ import { Flag } from "@/features/profile/flag";
 import { UserAvatar } from "@/features/profile/user-avatar";
 import { pieceSrc } from "@/features/themes/catalog";
 import { captured } from "./captured";
+import { Badge } from "@/components/ui/badge";
 
-export function PlayerBar({ name, country, rating, avatar, color, material, pieceSet, active, detail, clock }: {
+export function PlayerBar({ name, guest, country, rating, avatar, color, material, pieceSet, active, detail, clock }: {
   name: string;
+  /** Un invitado (7.11): la etiqueta «Invitado» junto al nombre */
+  guest?: boolean;
   /** La bandera junto al nombre (las personas; los bots no tienen) */
   country?: string | null;
   rating?: number | string;
@@ -30,6 +33,7 @@ export function PlayerBar({ name, country, rating, avatar, color, material, piec
       <div className="flex min-w-0 flex-col justify-center">
         <p className="flex items-baseline gap-1.5 truncate text-sm leading-tight font-semibold">
           {name}
+          {guest && <Badge variant="secondary" className="self-center">Invitado</Badge>}
           <Flag country={country} className="self-center" />
           {rating !== undefined && <span className="font-normal text-muted-foreground">({rating})</span>}
         </p>

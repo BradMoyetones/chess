@@ -33,11 +33,13 @@ export function usePool() {
     socket.onopen = () => socket.send(JSON.stringify({ type: "pool", action: "join", timeControl, rated }));
     socket.onmessage = (e) => {
       const m = parseServer(String(e.data));
+      if (m?.type === "pool" && m.status === "left") stop(); // la búsqueda pasó a otra pestaña
       if (m?.type === "pool" && m.status === "waiting") {
         setStatus("waiting");
         setSince(Date.now());
       }
-      if (m?.type === "pool" && m.status === "paired" && m.game) {
+      // Ya juegas otra (o empezó mientras esperabas): de vuelta a esa, nunca dos a la vez
+      if (m?.type === "pool" && (m.status === "paired" || m.status === "busy") && m.game) {
         ws.current = null;
         socket.close();
         router.push(`/game/${m.game}`);

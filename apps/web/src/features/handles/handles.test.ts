@@ -17,6 +17,7 @@ test("handleProblem: largo, forma y reservados", () => {
   assert.equal(handleProblem("PLAY"), "reserved");
   assert.equal(handleProblem("brad.m"), "invalid");
   for (const r of ["play", "login", "api", "signup", "welcome", "puzzles"]) assert.equal(handleProblem(r), "reserved", r);
+  for (const r of ["Invitado-0042", "invitado", "INVITADOS"]) assert.equal(handleProblem(r), "reserved", r);
 });
 
 test("sameHandle no distingue mayúsculas", () => {

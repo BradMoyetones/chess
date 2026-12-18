@@ -10,15 +10,16 @@ import { memoryStore, type GameRecord } from "./store.ts";
 const SECRET = "s".repeat(40);
 const ana = { id: "u-ana", name: "ana", rating: 1500, provisional: true };
 const bea = { id: "u-bea", name: "bea", rating: 1500, provisional: true };
+const guestAna = { id: "u-inv", name: "Invitado-0042", rating: null, provisional: false, guest: true };
 const record = (id: string, base = 180): GameRecord => ({ id, white: ana, black: bea, timeControl: { base, increment: 0 }, rated: false, moves: [] });
 
-const store = memoryStore([record("Fools000"), record("Resign00"), record("Draw0000"), record("Flag0000", 1), record("Again000"), record("Spoof000"), record("Chat0000"), record("Closed00")]);
+const store = memoryStore([record("Fools000"), record("Resign00"), record("Draw0000"), record("Flag0000", 1), record("Again000"), record("Spoof000"), record("Chat0000"), record("Closed00"), record("Moved000"), { ...record("Guest000"), white: guestAna }]);
 const server = createRealtimeServer({ port: 0, secret: SECRET, store, offlineGraceMs: 50 });
 after(() => server.close());
 
 type Client = { ws: WebSocket; seen: ServerMessage[]; send(m: object | string): void; until(pred: (m: ServerMessage) => boolean, ms?: number): Promise<ServerMessage>; close(): void };
-async function connect(user: { id: string; name: string } | null, ticket?: string): Promise<Client> {
-  const t = ticket ?? (user ? signTicket({ sub: user.id, name: user.name }, SECRET) : "");
+async function connect(user: { id: string; name: string; guest?: boolean } | null, ticket?: string): Promise<Client> {
+  const t = ticket ?? (user ? signTicket({ sub: user.id, name: user.name, guest: user.guest }, SECRET) : "");
   const ws = new WebSocket(`ws://localhost:${server.port()}/?ticket=${encodeURIComponent(t)}`);
   const seen: ServerMessage[] = [];
   const waiters = new Set<() => void>();
@@ -241,6 +242,24 @@ test("emparejamiento rápido: dos que buscan el mismo ritmo reciben la misma par
   a.close(); b.close();
 });
 
+test("nunca dos partidas: con una en juego, la cola devuelve a ella; otra pestaña reemplaza la búsqueda", async () => {
+  const cas = { id: "u-cas", name: "cas" };
+  store.busy.set(cas.id, "Fools000");
+  const c = await connect(cas);
+  c.send({ type: "pool", action: "join", timeControl: { base: 300, increment: 0 }, rated: false });
+  assert.deepEqual(await c.until((m) => m.type === "pool"), { type: "pool", status: "busy", game: "Fools000" });
+  store.busy.delete(cas.id);
+
+  const tab2 = await connect(cas);
+  c.send({ type: "pool", action: "join", timeControl: { base: 300, increment: 0 }, rated: false });
+  await c.until((m) => m.type === "pool" && m.status === "waiting");
+  tab2.send({ type: "pool", action: "join", timeControl: { base: 600, increment: 0 }, rated: false });
+  await c.until((m) => m.type === "pool" && m.status === "left");
+  tab2.send({ type: "pool", action: "leave" });
+  await tab2.until((m) => m.type === "pool" && m.status === "left");
+  for (const x of [c, tab2]) x.close();
+});
+
 test("canal personal: la presencia solo la ven los amigos y cada aviso llega a quien va", async () => {
   const [p, q, r] = [{ id: "u-pia", name: "pia" }, { id: "u-quim", name: "quim" }, { id: "u-rui", name: "rui" }];
   // pia y quim se siguen (amigos); rui sigue a pia, pero ella no a él
@@ -326,6 +345,25 @@ test("chat: solo los jugadores lo ven, vuelve al reconectar, tiene límite de ri
   w2.close();
 });
 
+test("invitado: sin cola con rating ni avisos, y con él los dos solo mandan frases rápidas", async () => {
+  const g = await connect(guestAna), b = await connect(bea);
+  g.send({ type: "pool", action: "join", timeControl: { base: 300, increment: 0 }, rated: true });
+  await g.until((m) => m.type === "error" && m.message.includes("sin rating"));
+  g.send({ type: "inbox" });
+
+  for (const c of [g, b]) c.send({ type: "hello", game: "Guest000" });
+  await g.until((m) => m.type === "chats");
+  g.send({ type: "chat", text: "hola, ¿de dónde eres?" });
+  await g.until((m) => m.type === "error" && m.code === "chat-closed");
+  b.send({ type: "chat", text: "texto libre" });
+  await b.until((m) => m.type === "error" && m.code === "chat-closed");
+  g.send({ type: "chat", text: "Suerte" });
+  const got = (await b.until((m) => m.type === "chat")) as Extract<ServerMessage, { type: "chat" }>;
+  assert.deepEqual([got.line.text, got.line.by], ["Suerte", "white"]);
+  assert.ok(!g.seen.some((m) => m.type === "friends" || m.type === "friend"));
+  for (const c of [g, b]) c.close();
+});
+
 test("la jugada que termina la partida se guarda antes de cerrarla", async () => {
   // Como Postgres: guardar tarda y solo vale mientras la partida sigue en juego (saveMove ... where status = 'playing')
   const base = memoryStore([record("LastMv00")]);
@@ -347,4 +385,24 @@ test("la jugada que termina la partida se guarda antes de cerrarla", async () =>
   } finally {
     srv.close();
   }
+});
+
+test("terminada y sin nadie, la sala se suelta: la próxima visita la lee de la base (el invitado que creó cuenta ya es dueño)", async () => {
+  const w = await connect(ana), b = await connect(bea);
+  w.send({ type: "hello", game: "Moved000" });
+  b.send({ type: "hello", game: "Moved000" });
+  await b.until((m) => m.type === "state");
+  w.send({ type: "resign" });
+  await b.until((m) => m.type === "end");
+  w.close(); b.close();
+  await Promise.all([closed(w), closed(b)]);
+  await new Promise((r) => setTimeout(r, 50));
+  // Como hace moveGuest en la web: las negras pasan a otra persona
+  const cora = { id: "u-cora", name: "cora", rating: 1500, provisional: true };
+  store.games.set("Moved000", { ...store.games.get("Moved000")!, black: cora });
+  const c = await connect(cora);
+  c.send({ type: "hello", game: "Moved000" });
+  const st = await c.until((m) => m.type === "state");
+  assert.deepEqual(st.type === "state" && [st.you, st.game.status], ["black", "ended"]);
+  c.close();
 });

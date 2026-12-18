@@ -1,6 +1,7 @@
 import { pageMetadata } from "@/features/seo/metadata";
 import { PAGES } from "@/features/seo/pages";
 import { Suspense } from "react";
+import { isGuest } from "@/features/auth/guest";
 import { getUser } from "@/features/auth/session";
 import { PlayView } from "@/features/bots/play-view";
 import { getPreferences } from "@/features/preferences/get";
@@ -30,7 +31,7 @@ async function Play({ searchParams }: Pick<PageProps<"/play">, "searchParams">) 
   const [friends, ongoing] = profile ? await Promise.all([getFriends(user.id), getOngoing(user.id)]) : [null, null];
   return (
     <PreferencesProvider initial={await getPreferences()}>
-      <PlayView key={initial} me={profile?.handle ?? "Tú"} signedIn={!!profile} initialMode={initial} friends={friends} ongoing={ongoing} />
+      <PlayView key={initial} me={profile?.handle ?? (isGuest(user) ? user!.name : "Tú")} signedIn={!!profile} guest={isGuest(user)} needsHandle={!!user && !profile && !isGuest(user)} initialMode={initial} friends={friends} ongoing={ongoing} />
     </PreferencesProvider>
   );
 }

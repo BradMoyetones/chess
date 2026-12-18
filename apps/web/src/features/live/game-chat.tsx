@@ -3,7 +3,7 @@
 // registro de lo que pasa (se unió, se desconectó, tablas, revancha, resultado) en líneas grises centradas; mensajes
 // seguidos de la misma persona agrupados; frases rápidas y emojis (Frimousse, con los datos en /emojibase); y el menú ⋯
 // para silenciar, bloquear, reportar y abrir los ajustes. Quien mira no ve el chat de los jugadores.
-import { CHAT_MAX, type ChatLine } from "@chess/contracts";
+import { CHAT_MAX, QUICK_PHRASES, type ChatLine } from "@chess/contracts";
 import type { Color } from "@chess-fw/core";
 import { Ellipsis, SendHorizontal, Smile } from "lucide-react";
 import Link from "next/link";
@@ -28,7 +28,7 @@ import type { PersonCard } from "@/features/profile/people";
 import { UserAvatar } from "@/features/profile/user-avatar";
 import { setBlock } from "@/features/social/actions";
 import { reportPlayer } from "./actions";
-import { QUICK_PHRASES, REPORT_REASONS, type ReportReason } from "./chat-rules";
+import { REPORT_REASONS, type ReportReason } from "./chat-rules";
 import type { LiveInfo, useLiveGame } from "./use-live-game";
 
 type Send = ReturnType<typeof useLiveGame>["send"];
@@ -88,10 +88,13 @@ export function ChatFeed({ info, people, send, muted }: { info: LiveInfo; people
     setText("");
   };
   const person = (c: Color) => people[info[c].id] ?? { handle: info[c].name, image: null };
+  // Con un invitado, los dos solo mandan frases rápidas (7.11; el servidor lo comprueba)
+  const quickOnly = !!(info.white.guest || info.black.guest);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div ref={list} role="log" aria-label="Chat de la partida" aria-live="polite" className="min-h-48 flex-1 overflow-y-auto px-3 py-2">
+        {quickOnly && open && <p className="mt-2 mb-1 text-center text-xs text-muted-foreground">Partida con un invitado: el chat es solo de frases rápidas</p>}
         {items.map((item, i) => {
           if (item.kind === "log")
             return (
@@ -121,14 +124,14 @@ export function ChatFeed({ info, people, send, muted }: { info: LiveInfo; people
       {info.chatNote && open && <p role="status" className="px-3 pb-1 text-xs text-muted-foreground">{info.chatNote}</p>}
       {open ? (
         <>
-          <div className="flex flex-wrap gap-1.5 px-2.5 pb-2">
+          <div className={`flex flex-wrap gap-1.5 ${quickOnly ? "border-t border-(--border) p-2.5" : "px-2.5 pb-2"}`}>
             {QUICK_PHRASES[info.status === "ended" ? "ended" : "playing"].map((p) => (
               <Button key={p} type="button" variant="outline" size="xs" className="h-[26px] rounded-full px-2.5 font-semibold" disabled={!info.connected} onClick={() => submit(p)}>
                 {p}
               </Button>
             ))}
           </div>
-          <form onSubmit={(e) => submit(text, e)} className="flex items-center gap-1.5 border-t border-(--border) p-2.5">
+          {!quickOnly && <form onSubmit={(e) => submit(text, e)} className="flex items-center gap-1.5 border-t border-(--border) p-2.5">
             <Popover open={emojis} onOpenChange={setEmojis}>
               <PopoverTrigger render={<Button type="button" variant="secondary" size="icon-sm" aria-label="Emojis" />}>
                 <Smile aria-hidden />
@@ -156,7 +159,7 @@ export function ChatFeed({ info, people, send, muted }: { info: LiveInfo; people
             <Button type="submit" size="icon-sm" aria-label="Enviar" disabled={!text.trim() || !info.connected}>
               <SendHorizontal aria-hidden />
             </Button>
-          </form>
+          </form>}
         </>
       ) : info.chat ? (
         <p className="border-t border-(--border) px-3 py-3 text-center text-xs text-muted-foreground">
@@ -218,7 +221,8 @@ export function WatcherList({ names }: { names: readonly string[] }) {
       {names.map((n) => (
         <li key={n} className="flex items-center gap-2.5 px-4 py-2 text-sm font-medium">
           <UserAvatar person={{ handle: n, image: null }} className="size-7 text-xs" />
-          <Link href={`/u/${encodeURIComponent(n)}`} className="truncate hover:underline">{n}</Link>
+          {/* Un invitado (Invitado-XXXX, nombre que ningún handle puede tener) no tiene perfil */}
+          {n.startsWith("Invitado-") ? <span className="truncate">{n}</span> : <Link href={`/u/${encodeURIComponent(n)}`} className="truncate hover:underline">{n}</Link>}
         </li>
       ))}
     </ul>

@@ -36,6 +36,7 @@ import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
 import { BotAvatar } from "./bot-avatar";
 import { BOTS, botOf, type Bot } from "./bots";
+import { authClient } from "@/features/auth/auth-client";
 
 const SIDES = { white: "Blancas", random: "Al azar", black: "Negras" } as const;
 const MODES = { quick: "Partida rápida", bots: "Bots", friend: "Con un amigo" } as const;
@@ -46,12 +47,13 @@ type Pane = "new" | "friends" | "ongoing";
 const PANES = [["new", "Nueva partida"], ["friends", "Amigos"], ["ongoing", "En curso"]] as const;
 
 /** `initialMode`: el de ?mode= en la URL, si es uno de MODES. `friends` y `ongoing`: para las pestañas Amigos y En curso
- *  (null sin sesión) */
-export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: string; signedIn: boolean; initialMode?: string; friends: readonly FriendInfo[] | null; ongoing: readonly Ongoing[] | null }) {
+ *  (null sin sesión). `guest`: la sesión es de un invitado (7.11): juega en línea, solo sin rating. `needsHandle`: una
+ *  cuenta que aún no eligió nombre */
+export function PlayView({ me, signedIn, guest = false, needsHandle = false, initialMode, friends, ongoing }: { me: string; signedIn: boolean; guest?: boolean; needsHandle?: boolean; initialMode?: string; friends: readonly FriendInfo[] | null; ongoing: readonly Ongoing[] | null }) {
   const [pane, setPane] = useState<Pane>("new");
   const { prefs } = usePreferences();
   const router = useRouter();
-  const [mode, setMode] = useState<keyof typeof MODES>(initialMode && Object.hasOwn(MODES, initialMode) ? (initialMode as keyof typeof MODES) : signedIn ? "quick" : "bots");
+  const [mode, setMode] = useState<keyof typeof MODES>(initialMode && Object.hasOwn(MODES, initialMode) ? (initialMode as keyof typeof MODES) : signedIn || guest ? "quick" : "bots");
   const pool = usePool();
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -61,9 +63,19 @@ export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: 
   }, [pool.status]);
   const waited = pool.status === "waiting" ? Math.floor((Date.now() - pool.since) / 1000) : 0;
   const [tc, setTc] = useState(4); // 10 min, el de por defecto de chess.com
-  const [rated, setRated] = useState(true);
+  const [ratedChoice, setRated] = useState(true);
+  const rated = signedIn && ratedChoice; // sin cuenta, nunca con rating
   const [creating, startCreating] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+  /** Sin sesión: primero entra como invitado (crea su sesión) y después sigue con lo que pidió */
+  const asGuest = (then: () => unknown) =>
+    startCreating(async () => {
+      setProblem(null);
+      const { error } = await authClient.signIn.anonymous();
+      if (error) return setProblem("No pudimos entrar como invitado. Prueba de nuevo en unos segundos.");
+      router.refresh(); // la barra lateral pasa a mostrar al invitado
+      await then();
+    });
   const challenge = () =>
     startCreating(async () => {
       const r = await createChallenge({ ...TIME_CONTROLS[tc]!, color: side, rated });
@@ -100,8 +112,16 @@ export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: 
           {...inBar(
             pane !== "new" ? null : mode === "bots" ? (
               <button type="button" className={btn.big} onClick={() => start()}>Jugar</button>
-            ) : !signedIn ? (
-              <Link href="/login?next=/play" className={btn.big}>Entrar para jugar</Link>
+            ) : needsHandle ? (
+              <Link href="/signup" className={btn.big}>Elige tu nombre para jugar</Link>
+            ) : !signedIn && !guest ? (
+              <div className="flex flex-col gap-2">
+                <button type="button" className={btn.big} disabled={creating}
+                  onClick={() => asGuest(() => (mode === "quick" ? pool.join(TIME_CONTROLS[tc]!, false) : createChallenge({ ...TIME_CONTROLS[tc]!, color: side, rated: false }).then((r) => ("error" in r ? setProblem(r.error) : router.push(`/game/${r.id}`)))))}>
+                  {mode === "quick" ? "Jugar como invitado" : "Crear reto como invitado"}
+                </button>
+                <Link href="/login?next=/play" className={btn.outline}>Entrar con Crater ID</Link>
+              </div>
             ) : mode === "quick" ? (
               pool.status === "idle" ? (
                 <button type="button" className={btn.big} onClick={() => void pool.join(TIME_CONTROLS[tc]!, rated)}>Buscar partida</button>
@@ -157,11 +177,18 @@ export function PlayView({ me, signedIn, initialMode, friends, ongoing }: { me: 
               )}
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-sm font-medium">Con rating</p>
-                  <p className="text-sm text-muted-foreground">Cuenta para tu rating de {CATEGORY[categoryOf(TIME_CONTROLS[tc]!)].toLowerCase()}.</p>
+                  <p className={`text-sm font-medium ${signedIn ? "" : "text-muted-foreground"}`}>Con rating</p>
+                  <p className="text-sm text-muted-foreground">
+                    {signedIn ? `Cuenta para tu rating de ${CATEGORY[categoryOf(TIME_CONTROLS[tc]!)].toLowerCase()}.` : "Las partidas como invitado no cuentan para el rating. Entra con Crater ID para tener el tuyo."}
+                  </p>
                 </div>
-                <Switch checked={rated} onChange={setRated} label="Con rating" />
+                <Switch checked={rated} onChange={setRated} label="Con rating" disabled={!signedIn} />
               </div>
+              {!signedIn && (
+                <p className="text-sm text-muted-foreground">
+                  Juegas como {guest ? <b className="font-semibold text-foreground">{me}</b> : "invitado"}, sin registrarte. Si después creas tu cuenta, tus partidas pasan a ella.
+                </p>
+              )}
               {mode === "friend" ? (
                 <p className="text-sm text-muted-foreground">Te damos un enlace para compartir; la partida empieza cuando lo acepten.</p>
               ) : pool.status !== "idle" ? (

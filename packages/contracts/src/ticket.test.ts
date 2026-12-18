@@ -24,3 +24,9 @@ test("otra clave, un payload tocado o basura no valen", () => {
 test("no firma con una clave corta", () => {
   assert.throws(() => signTicket(user, "corta"));
 });
+
+test("el ticket de un invitado lo marca; el de una cuenta no lleva la marca", () => {
+  const guest = { sub: "anon-1", name: "Invitado-0042", guest: true };
+  assert.deepEqual(verifyTicket(signTicket(guest, SECRET, 1_000), SECRET, 1_001), guest);
+  assert.deepEqual(verifyTicket(signTicket({ ...user, guest: false }, SECRET, 1_000), SECRET, 1_001), user);
+});

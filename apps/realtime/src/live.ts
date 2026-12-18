@@ -2,7 +2,7 @@
 // lleva el reloj con su temporizador y decide el final. Lo que cambia la partida se emite como evento numerado (`v`) a
 // todos los conectados y queda en un registro para reponer a quien vuelve. Un cliente solo pide; nunca decide.
 import { createGame, lineTo, remaining, type Color, type Ended } from "@chess-fw/core";
-import { ABANDON_SECONDS, FIRST_MOVE_SECONDS, type ChatLine, type ClientMessage, type GameState, type ServerMessage } from "@chess/contracts";
+import { ABANDON_SECONDS, FIRST_MOVE_SECONDS, isQuickPhrase, type ChatLine, type ClientMessage, type GameState, type ServerMessage } from "@chess/contracts";
 import { compensate, initialLag, type LagState } from "./lag.ts";
 import type { GameRecord, GameStore, Ratings, StoredChat, Termination } from "./store.ts";
 
@@ -21,6 +21,8 @@ export interface Live {
   join(conn: Conn, since?: number): void;
   leave(conn: Conn): void;
   handle(conn: Conn, message: ClientMessage): Promise<void>;
+  /** Terminada y sin nadie: el servidor la suelta y la próxima visita la carga de la base (con los dueños al día) */
+  idle(): boolean;
   /** Para tests y apagado: para el reloj */
   dispose(): void;
 }
@@ -182,6 +184,8 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
         if (recent.length >= CHAT_BURST) return error(conn, "chat-rate", "Vas muy rápido: espera unos segundos.");
         // Se mira en cada mensaje: un bloqueo o un cambio de ajuste a mitad de partida cierra el chat al momento
         if (!(await store.chatOpen(record.white.id, record.black.id))) return error(conn, "chat-closed", "El chat de esta partida está cerrado.");
+        // Con un invitado, los dos solo mandan frases rápidas (7.11)
+        if ((record.white.guest || record.black.guest) && !isQuickPhrase(message.text)) return error(conn, "chat-closed", "Con un invitado solo se mandan frases rápidas.");
         chatSent[color] = [...recent, t];
         const lines = await chatLines(); // antes de guardar: si aún no estaba cargado, la línea nueva no sale dos veces
         const line = toLine(await store.saveChat(record.id, conn.user.sub, message.text));
@@ -195,6 +199,13 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
         if (message.action === "offer" || message.action === "accept") {
           if (rematchOffer === other(color) && !rematching) {
             rematching = true;
+            // Nadie juega dos a la vez: si uno ya empezó otra, la revancha no va
+            if ((await store.activeGame(record.white.id)) || (await store.activeGame(record.black.id))) {
+              rematching = false;
+              rematchOffer = null;
+              emit({ type: "rematch", action: "decline", by: color });
+              return error(conn, "bad-message", "Uno de los dos ya está jugando otra partida.");
+            }
             rematchOffer = null;
             emit({ type: "next", game: await store.rematch(record) });
           } else if (!rematchOffer) {
@@ -247,6 +258,8 @@ export function createLive(record: GameRecord, deps: { store: GameStore; now: ()
           return emit({ type: "draw", action: "offer", by: color });
       }
     },
+
+    idle: () => !conns.size && !playing(),
 
     dispose() {
       for (const t of Object.values(timers)) clearTimeout(t);

@@ -7,6 +7,7 @@ import { Flag } from "./flag";
 import type { GameRow, Seat } from "./history";
 import { MiniBoard } from "./mini-board";
 import { UserAvatar } from "./user-avatar";
+import { Badge } from "@/components/ui/badge";
 
 export const TRACK_ICON: Record<Category, LucideIcon> = { bullet: Rocket, blitz: Zap, rapid: Timer, classical: Hourglass };
 const OUTCOME = {
@@ -31,7 +32,13 @@ function Player({ seat, color, bold }: { seat: Seat; color: "white" | "black"; b
   return (
     <div className={`flex min-w-0 items-center gap-1.5 text-sm ${bold ? "font-bold" : "font-medium"}`}>
       <span aria-label={color === "white" ? "Blancas" : "Negras"} className={`size-2.5 shrink-0 rounded-[3px] ring-1 ring-foreground/30 ${color === "white" ? "bg-white" : "bg-neutral-900"}`} />
-      {seat.person ? (
+      {seat.person?.guest ? (
+        <>
+          <UserAvatar person={seat.person} className="size-5 text-[10px]" />
+          <span className="truncate">{name}</span>
+          <Badge variant="secondary">Invitado</Badge>
+        </>
+      ) : seat.person ? (
         <>
           <UserAvatar person={seat.person} className="size-5 text-[10px]" />
           <Link href={`/u/${encodeURIComponent(name)}`} className="relative z-10 truncate hover:underline">{name}</Link>

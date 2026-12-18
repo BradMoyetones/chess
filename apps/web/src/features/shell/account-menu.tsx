@@ -1,6 +1,7 @@
 "use client";
 // El menú del avatar (propuesta de la Fase 7): Perfil, Ajustes, Tema y Salir. Al pie de la barra lateral se abre a la
-// derecha, como en el prototipo; en la cabecera de vidrio, hacia abajo. Amigos se suma en la 7.4.
+// derecha, como en el prototipo; en la cabecera de vidrio, hacia abajo. Amigos se suma en la 7.4. Un invitado (7.11) ve
+// su nombre y solo Crear cuenta, Tema y Salir.
 import { ChevronsUpDown, LogOut, Palette, Settings, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import {
@@ -25,18 +26,26 @@ import { UserAvatar } from "@/features/profile/user-avatar";
 
 const THEMES = { light: "Claro", dark: "Oscuro", system: "Sistema" } as const;
 
-export function AccountMenu({ person, place }: { person: { handle: string; image: string | null }; place: "sidebar" | "header" }) {
+/** guest: la sesión es de un invitado; `playing`: tiene una partida en juego (la cuenta se crea al terminarla) */
+export function AccountMenu({ person, place, guest }: { person: { handle: string; image: string | null }; place: "sidebar" | "header"; guest?: { playing: boolean } }) {
   const { theme, setTheme } = useTheme();
   const themeName = THEMES[(theme ?? "system") as keyof typeof THEMES] ?? THEMES.system;
   return (
     <DropdownMenu>
       {place === "sidebar" ? (
         <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="font-semibold" />}>
-          <UserAvatar person={person} className="size-8 text-sm">
-            <OnlineBadge self />
+          <UserAvatar person={person} className={guest ? "size-7 text-xs" : "size-8 text-sm"}>
+            {!guest && <OnlineBadge self />}
           </UserAvatar>
-          <span className="min-w-0 flex-1 truncate text-start">{person.handle}</span>
-          <ChevronsUpDown aria-hidden />
+          {guest ? (
+            <span className="flex min-w-0 flex-1 flex-col text-start leading-tight">
+              <span className="truncate text-[13px]">{person.handle}</span>
+              <span className="truncate text-[11px] font-normal text-muted-foreground">Sin cuenta</span>
+            </span>
+          ) : (
+            <span className="min-w-0 flex-1 truncate text-start">{person.handle}</span>
+          )}
+          {!guest && <ChevronsUpDown aria-hidden />}
         </DropdownMenuTrigger>
       ) : (
         <DropdownMenuTrigger
@@ -45,7 +54,7 @@ export function AccountMenu({ person, place }: { person: { handle: string; image
         >
           {/* Solo la foto, como en la propuesta: el nombre está en el menú */}
           <UserAvatar person={person} className="size-8 text-sm">
-            <OnlineBadge self />
+            {!guest && <OnlineBadge self />}
           </UserAvatar>
         </DropdownMenuTrigger>
       )}
@@ -58,18 +67,31 @@ export function AccountMenu({ person, place }: { person: { handle: string; image
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuItem render={<Link href={`/u/${encodeURIComponent(person.handle)}`} />}>
-          <UserRound aria-hidden />
-          Perfil
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/friends" />}>
-          <Users aria-hidden />
-          Amigos
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/settings" />}>
-          <Settings aria-hidden />
-          Ajustes
-        </DropdownMenuItem>
+        {guest ? (
+          <>
+            {/* Con una partida en juego, la cuenta espera: la sala del servidor guarda al jugador por su id */}
+            <DropdownMenuItem disabled={guest.playing} render={<Link href="/signup" />} className="flex-col items-start gap-0.5">
+              <span className="font-semibold">Crear cuenta</span>
+              <span className="text-xs text-muted-foreground">{guest.playing ? "Termina tu partida para crearla" : "Guarda tus partidas y juega con rating"}</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : (
+          <>
+            <DropdownMenuItem render={<Link href={`/u/${encodeURIComponent(person.handle)}`} />}>
+              <UserRound aria-hidden />
+              Perfil
+            </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/friends" />}>
+              <Users aria-hidden />
+              Amigos
+            </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/settings" />}>
+              <Settings aria-hidden />
+              Ajustes
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <Palette aria-hidden />

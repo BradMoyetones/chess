@@ -11,6 +11,8 @@ import { AccountMenu } from "./account-menu";
 import { HeaderNav } from "./main-nav";
 import { MobileMenu } from "./mobile-menu";
 import { menuItem } from "./nav";
+import { isGuest } from "@/features/auth/guest";
+import { activeGameOf } from "@/features/live/ongoing";
 
 /** Entrada escalonada (clase .reveal de globals.css): orden dentro del grupo y segundo en que empieza */
 export const reveal = (i: number, at = 0.2) => ({ className: "reveal", style: { "--i": i, "--at": `${at}s` } as CSSProperties });
@@ -63,6 +65,7 @@ function GuestActions() {
 async function HeaderActions() {
   const user = await getUser();
   if (!user) return <GuestActions />;
+  if (isGuest(user)) return <AccountMenu person={{ handle: user.name, image: null }} place="header" guest={{ playing: !!(await activeGameOf(user.id)) }} />;
   const person = await getPerson(user.id);
   return person ? (
     <>

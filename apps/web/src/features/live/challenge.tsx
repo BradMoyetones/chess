@@ -1,6 +1,7 @@
 "use client";
 // Un reto abierto (/game/[id] antes de empezar). Quien lo creó espera con el enlace para compartir (la página se
-// refresca sola cuando alguien lo acepta); quien lo abre puede aceptarlo; sin sesión, entrar primero. Un reto directo
+// refresca sola cuando alguien lo acepta); quien lo abre puede aceptarlo; sin sesión, como invitado si no es con rating
+// (7.11) o entrando con Crater ID. Un reto directo
 // (`view.invited`) no lleva enlace: solo esa persona lo acepta o lo rechaza.
 import { positionOf, START_FEN } from "@chess-fw/core";
 import { Copy, Swords } from "lucide-react";
@@ -15,6 +16,7 @@ import { usePreferences } from "@/features/preferences/provider";
 import { inBar } from "@/features/shell/game-bar";
 import { GameLayout } from "@/features/shell/game-layout";
 import { btn, Panel } from "@/features/shell/panel";
+import { authClient } from "@/features/auth/auth-client";
 import { acceptChallenge, cancelChallenge, declineChallenge } from "./actions";
 import type { GameView } from "./games";
 
@@ -34,6 +36,17 @@ export function Challenge({ view, me }: { view: GameView; me: PersonCard | null 
   const invited = view.invited;
   const forMe = !!invited && invited.id === me?.id;
   const declined = view.status === "declined";
+  const login = `/login?next=/game/${view.id}`;
+  // Un invitado no acepta un reto con rating; sin sesión, «Aceptar como invitado» crea primero su sesión
+  const guestBlocked = view.rated && (!me || me.guest);
+  const accept = (asGuest: boolean) =>
+    start(async () => {
+      setError(null);
+      if (asGuest && (await authClient.signIn.anonymous()).error) return setError("No pudimos entrar como invitado. Prueba de nuevo en unos segundos.");
+      const r = await acceptChallenge(view.id);
+      if ("error" in r) setError(r.error);
+      router.refresh();
+    });
 
   // Quien espera: la página se rehace sola cuando el reto se acepta o se rechaza
   useEffect(() => {
@@ -65,12 +78,10 @@ export function Challenge({ view, me }: { view: GameView; me: PersonCard | null 
               <Link href="/play" className={btn.ghost}>Ir a Jugar</Link>
             ) : mine ? (
               <button type="button" className={btn.ghost} disabled={pending} onClick={() => start(async () => { await cancelChallenge(view.id); router.push("/play"); })}>Cancelar reto</button>
+            ) : guestBlocked ? (
+              <Link href={login} className={btn.big}>Entrar con Crater ID</Link>
             ) : me ? (
-              <button type="button" className={btn.big} disabled={pending} onClick={() => start(async () => {
-                const r = await acceptChallenge(view.id);
-                if ("error" in r) setError(r.error);
-                else router.refresh();
-              })}>Aceptar reto</button>
+              <button type="button" className={btn.big} disabled={pending} onClick={() => accept(false)}>Aceptar reto</button>
             ) : forMe ? (
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" className={btn.ghost} disabled={pending} onClick={() => start(async () => { await declineChallenge(view.id); router.refresh(); })}>Rechazar</button>
@@ -80,8 +91,13 @@ export function Challenge({ view, me }: { view: GameView; me: PersonCard | null 
                   else router.refresh();
                 })}>Aceptar</button>
               </div>
+            ) : invited ? (
+              <Link href={login} className={btn.big}>Entrar para jugar</Link>
             ) : (
-              <Link href={`/login?next=/game/${view.id}`} className={btn.big}>Entrar para jugar</Link>
+              <div className="flex flex-col gap-2">
+                <button type="button" className={btn.big} disabled={pending} onClick={() => accept(true)}>Aceptar como invitado</button>
+                <Link href={login} className={btn.outline}>Entrar con Crater ID</Link>
+              </div>
             )
           )}
         >
@@ -116,6 +132,7 @@ export function Challenge({ view, me }: { view: GameView; me: PersonCard | null 
               <>
                 <p className="text-lg font-extrabold tracking-[-0.02em]">{host.handle} te reta</p>
                 <p className="text-sm text-muted-foreground">Partida {label}; juegas con {myColor === "white" ? "blancas" : "negras"}.</p>
+                {guestBlocked && <p className="text-sm text-muted-foreground">Este reto cuenta para el rating. Entra con Crater ID para aceptarlo.</p>}
               </>
             )}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

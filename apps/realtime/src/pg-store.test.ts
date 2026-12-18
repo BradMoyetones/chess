@@ -111,3 +111,24 @@ test("chat: guarda y devuelve en orden; se cierra con un bloqueo o con el ajuste
   await db.delete(follow).where(inArray(follow.userId, [A, B]));
   await db.update(userProfile).set({ preferences: {} }).where(eq(userProfile.userId, B));
 });
+
+test("un invitado carga con su nombre de Better Auth, sin rating y marcado", { skip }, async () => {
+  const store = pgStore();
+  const G = "rt-test-guest", id = newGameId();
+  await db.delete(user).where(eq(user.id, G));
+  await db.insert(user).values({ id: G, name: "Invitado-0042", email: "rt-test-guest@test.invalid", isAnonymous: true });
+  games.push(id);
+  try {
+    await db.insert(game).values({ id, whiteId: G, blackId: A, createdBy: G, base: 600, increment: 0, rated: false, status: "playing" });
+    const loaded = await store.load(id);
+    assert.deepEqual(loaded?.white, { id: G, name: "Invitado-0042", rating: null, provisional: false, guest: true });
+    assert.equal(loaded?.black.name, "rt_test_a");
+    assert.equal(await store.activeGame(G), id); // la partida en juego a la que vuelve
+    await db.update(game).set({ status: "ended" }).where(eq(game.id, id));
+    assert.equal(await store.activeGame(G), null);
+  } finally {
+    await db.delete(game).where(eq(game.id, id));
+    await db.delete(user).where(eq(user.id, G));
+  }
+});
+

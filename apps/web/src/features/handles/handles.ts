@@ -28,7 +28,8 @@ export type HandleProblem = "short" | "invalid" | "reserved";
 export function handleProblem(h: string): HandleProblem | null {
   if (h.length < HANDLE_MIN) return "short";
   if (h.length > HANDLE_MAX || !VALID.test(h)) return "invalid";
-  if (RESERVED.has(h.toLowerCase())) return "reserved";
+  // «invitado…» es de los invitados (Invitado-XXXX, 7.11): nadie se hace pasar por uno ni se confunde con él
+  if (RESERVED.has(h.toLowerCase()) || h.toLowerCase().startsWith("invitado")) return "reserved";
   return null;
 }
 

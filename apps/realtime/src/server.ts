@@ -35,16 +35,29 @@ export function createRealtimeServer({ port, secret, store, now = Date.now, timi
     }
     return live;
   };
+  // Solo quien sale último la deja vacía, así que se suelta una vez; sin esto cada partida terminada queda en memoria
+  const leaveLive = (l: Live | null, conn: Conn) => {
+    l?.leave(conn);
+    if (l?.idle()) (l.dispose(), games.delete(l.id));
+  };
 
   // Emparejamiento: una oleada por intervalo; colores al azar; las dos personas reciben la partida nueva
   const pool = createPool<Conn>({ now });
   const waves = setInterval(() => {
     for (const [a, b] of pool.wave()) {
       const [white, black] = Math.random() < 0.5 ? [a, b] : [b, a];
-      store
-        .createGame({ white: { id: white.userId, name: white.conn.user.name }, black: { id: black.userId, name: black.conn.user.name }, timeControl: a.timeControl, rated: a.rated })
+      // Pudo empezar otra mientras esperaba (un reto aceptado): esa persona vuelve a ella y la otra sigue buscando
+      Promise.all([store.activeGame(a.userId), store.activeGame(b.userId)])
+        .then(([busyA, busyB]) => {
+          if (!busyA && !busyB) return store.createGame({ white: { id: white.userId, name: white.conn.user.name }, black: { id: black.userId, name: black.conn.user.name }, timeControl: a.timeControl, rated: a.rated });
+          for (const [s, busy] of [[a, busyA], [b, busyB]] as const) {
+            if (busy) s.conn.send({ type: "pool", status: "busy", game: busy });
+            else pool.join(s);
+          }
+          return null;
+        })
         .then((game) => {
-          for (const s of [a, b]) s.conn.send({ type: "pool", status: "paired", game });
+          if (game) for (const s of [a, b]) s.conn.send({ type: "pool", status: "paired", game });
         })
         .catch((error) => console.error("[realtime]", error));
     }
@@ -116,16 +129,20 @@ export function createRealtimeServer({ port, secret, store, now = Date.now, timi
           const tc = message.timeControl;
           if (!tc || message.rated === undefined || !TIME_CONTROLS.some((t) => t.base === tc.base && t.increment === tc.increment))
             return conn.send({ type: "error", code: "bad-message", message: "Ritmo no válido." });
+          if (user.guest && message.rated) return conn.send({ type: "error", code: "bad-message", message: "Como invitado solo juegas sin rating." });
+          const busy = await store.activeGame(user.sub);
+          if (busy) return conn.send({ type: "pool", status: "busy", game: busy });
           const [rating, blocks] = await Promise.all([store.ratingOf(user.sub, categoryOf(tc)), store.blocksOf(user.sub)]);
-          pool.join({ conn, userId: user.sub, timeControl: tc, rated: message.rated, rating, blocks });
+          for (const other of pool.join({ conn, userId: user.sub, timeControl: tc, rated: message.rated, rating, blocks })) other.send({ type: "pool", status: "left" });
           return conn.send({ type: "pool", status: "waiting" });
         }
         if (message.type === "inbox") {
+          if (user.guest) return; // sin amigos ni avisos
           if (!inInbox) (inInbox = true), await openInbox(conn);
           return;
         }
         if (message.type === "hello") {
-          live?.leave(conn);
+          leaveLive(live, conn);
           live = await liveOf(message.game);
           if (!live) return conn.send({ type: "error", code: "not-found", message: "No existe esa partida." });
           return live.join(conn, message.since);
@@ -135,7 +152,7 @@ export function createRealtimeServer({ port, secret, store, now = Date.now, timi
       }).catch((error) => console.error("[realtime]", error));
     });
     ws.on("close", () => {
-      live?.leave(conn);
+      leaveLive(live, conn);
       pool.leave(conn);
       if (inInbox) closeInbox(conn);
     });

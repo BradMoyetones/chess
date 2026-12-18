@@ -151,6 +151,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
     return (
       <PlayerBar
         name={p.name}
+        guest={p.guest}
         country={people[p.id]?.country}
         {...(rating !== undefined ? { rating } : {})}
         avatar={<UserAvatar person={people[p.id] ?? { handle: p.name, image: null }} />}
@@ -307,6 +308,14 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
               <p className="mt-0.5 text-sm text-muted-foreground">{status.kind === "ended" && status.result}</p>
             </div>
           )}
+          {you && info[you].guest && status.kind === "ended" && (
+            // El invitado guarda la partida creando su cuenta: al volver de Crater ID pasa a ella (7.11)
+            <div className="m-3 mb-0 flex flex-col items-start gap-2 rounded-[14px] bg-(--card-muted) p-3.5">
+              <p className="text-[15px] font-bold">Guarda esta partida</p>
+              <p className="text-sm text-muted-foreground">Crea tu cuenta con Crater ID: esta y tus otras partidas pasan a ella, y empiezas a tener rating.</p>
+              <Link href="/signup" className={`${btn.primary} h-8 rounded-lg px-3 text-[13px]`}>Crear cuenta</Link>
+            </div>
+          )}
           {!phone && playing && theirOffer && (
             <div role="alert" className="flex items-center gap-2 border-b border-(--border) p-3">
               <p className="flex-1 text-sm font-medium">{info[other(you ?? "white")].name} ofrece tablas</p>
@@ -329,7 +338,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
                   </TabsTrigger>
                   <TabsTrigger value="watchers" className="flex-none px-3 font-semibold">Espectadores {count(info.watchers.length)}</TabsTrigger>
                 </TabsList>
-                {tab === "chat" && <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />}
+                {tab === "chat" && !(you && info[you].guest) && <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />}
               </div>
               <TabsContent value="moves" className="min-h-0 flex-1 overflow-y-auto text-base">
                 <MoveList root={tree} livePath={livePath} path={path} onSelect={(p) => game.navigate(p)} />
@@ -359,7 +368,7 @@ function Board({ game, info, send, sound, people, startedAt }: { game: Game; inf
                     </TabsTrigger>
                     <TabsTrigger value="watchers" className="flex-none px-3 font-semibold">Espectadores {count(info.watchers.length)}</TabsTrigger>
                   </TabsList>
-                  <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />
+                  {!(you && info[you].guest) && <ChatMenu info={chatInfo} muted={muted} onMute={setMuted} onBlocked={() => setBlocked(true)} />}
                 </div>
                 <TabsContent value="chat" className="min-h-0 flex-1 text-base">
                   <ChatFeed info={chatInfo} people={people} send={send} muted={muted} />

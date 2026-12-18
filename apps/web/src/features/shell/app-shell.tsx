@@ -17,10 +17,13 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { site } from "@/config/site";
+import { isGuest } from "@/features/auth/guest";
 import { getUser } from "@/features/auth/session";
+import { activeGameOf } from "@/features/live/ongoing";
 import { Bell } from "@/features/notifications/bell";
 import { getPerson } from "@/features/profile/people";
 import { AccountMenu } from "./account-menu";
+import { ActiveGameBar } from "./active-game";
 import { CollapseButton, SideNav, ThemeButton } from "./main-nav";
 import { SiteHeader } from "./site-header";
 
@@ -41,6 +44,9 @@ export async function AppShell({ path, children }: { path: string; children: Rea
         <SidebarFooter>
           <SidebarMenu>
             <Suspense>
+              <ActiveGame place="sidebar" />
+            </Suspense>
+            <Suspense>
               <Account path={path} />
             </Suspense>
             <SidebarMenuItem>
@@ -52,10 +58,19 @@ export async function AppShell({ path, children }: { path: string; children: Rea
       </Sidebar>
       <div className="flex min-w-0 flex-1 flex-col">
         <SiteHeader className="relative z-20 lg:hidden" path={path} />
+        <Suspense>
+          <ActiveGame place="strip" />
+        </Suspense>
         {children}
       </div>
     </SidebarProvider>
   );
+}
+
+async function ActiveGame({ place }: { place: "sidebar" | "strip" }) {
+  const user = await getUser();
+  const id = user && (await activeGameOf(user.id));
+  return id ? <ActiveGameBar id={id} place={place} /> : null;
 }
 
 async function Account({ path }: { path: string }) {
@@ -73,6 +88,12 @@ async function Account({ path }: { path: string }) {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </>
+    );
+  if (isGuest(user))
+    return (
+      <SidebarMenuItem>
+        <AccountMenu person={{ handle: user.name, image: null }} place="sidebar" guest={{ playing: !!(await activeGameOf(user.id)) }} />
+      </SidebarMenuItem>
     );
   const person = await getPerson(user.id);
   return (

@@ -38,3 +38,11 @@ test("ritmos, rating y personas: nunca se mezclan, ni consigo mismo, ni con un b
   const pairs = pool.wave().map(([p, q]) => [p.userId, q.userId].sort().join());
   assert.deepEqual(pairs, ["b,same"]);
 });
+
+test("una búsqueda por persona: la de otra pestaña se reemplaza y se devuelve para avisarle", () => {
+  const pool = createPool<string>({ now: () => 0 });
+  assert.deepEqual(pool.join(seeker("tab1", 1500, { userId: "ana" })), []);
+  assert.deepEqual(pool.join(seeker("tab2", 1500, { userId: "ana", timeControl: { base: 600, increment: 0 } })), ["tab1"]);
+  assert.equal(pool.size(), 1);
+  assert.ok(pool.has("tab2") && !pool.has("tab1"));
+});

@@ -39,6 +39,14 @@ const color = z.enum(["white", "black"]);
 /** Largo máximo de un mensaje del chat de partida (como lichess) */
 export const CHAT_MAX = 140;
 
+/** Frases rápidas sobre el campo (como lichess): las de la partida cambian a las de después al terminar. En una partida
+ *  con un invitado son lo único que se puede mandar, y el servidor lo comprueba */
+export const QUICK_PHRASES = {
+  playing: ["Hola 👋", "Suerte", "Buena partida", "Gracias"],
+  ended: ["Buena partida", "Bien jugado", "Gracias", "Me tengo que ir"],
+} as const;
+export const isQuickPhrase = (text: string) => Object.values(QUICK_PHRASES).some((list) => (list as readonly string[]).includes(text));
+
 // Cliente → servidor
 export const clientMessage = z.discriminatedUnion("type", [
   /** Entrar a una partida (jugando o mirando); `since` = último evento visto, para ponerse al día */
@@ -60,7 +68,8 @@ export const clientMessage = z.discriminatedUnion("type", [
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 
-const player = z.object({ id: z.string(), name: z.string(), rating: z.number().int().nullable(), provisional: z.boolean() });
+/** guest: un invitado (7.11), sin perfil ni rating */
+const player = z.object({ id: z.string(), name: z.string(), rating: z.number().int().nullable(), provisional: z.boolean(), guest: z.boolean().optional() });
 const clock = z.object({ white: z.number(), black: z.number() });
 export const termination = z.enum(["checkmate", "stalemate", "insufficient", "fifty-moves", "threefold", "timeout", "resign", "agreement", "abort", "abandon"]);
 const result = z.enum(["1-0", "0-1", "1/2-1/2", "*"]);
@@ -116,8 +125,9 @@ export const serverMessage = z.discriminatedUnion("type", [
   /** El rival se fue o volvió (la cuenta atrás para reclamar el abandono la lleva el servidor) */
   z.object({ type: z.literal("presence"), ...versioned, color, online: z.boolean() }),
   z.object({ type: z.literal("pong"), t: z.number() }),
-  /** La cola: esperando, fuera, o emparejado (con la partida nueva) */
-  z.object({ type: z.literal("pool"), status: z.enum(["waiting", "left", "paired"]), game: gameId.optional() }),
+  /** La cola: esperando, fuera, emparejado (con la partida nueva) u ocupado: ya juegas otra (`game`), a la que se vuelve.
+   *  Nunca dos partidas a la vez, como chess.com y lichess */
+  z.object({ type: z.literal("pool"), status: z.enum(["waiting", "left", "paired", "busy"]), game: gameId.optional() }),
   /** Canal personal: los amigos en línea al abrirlo, luego cada cambio, y los avisos nuevos */
   z.object({ type: z.literal("friends"), online: z.array(z.string()) }),
   z.object({ type: z.literal("friend"), id: z.string(), online: z.boolean() }),

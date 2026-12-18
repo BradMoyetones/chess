@@ -25,6 +25,7 @@ export const btn = {
   primary: `${base} bg-primary text-primary-foreground hover:bg-primary/85`,
   big: `${base} h-12 bg-primary text-base text-primary-foreground hover:bg-primary/85`,
   ghost: `${base} bg-(--card-muted) text-foreground hover:bg-foreground/10`,
+  outline: `${base} h-11 text-foreground ring-1 ring-(--border) ring-inset hover:bg-foreground/5`,
   /** Acción principal tras un error (Reintentar), en rojo como chess.com */
   danger: `${base} h-12 bg-[rgb(224_40_40)] text-base text-white hover:bg-[rgb(224_40_40)]/85`,
 };
